@@ -2,10 +2,14 @@
 
 Simple illustration animations for CT and CBCT scanning.
 
+**Watch the video: [A Quick Overview of the Mobile C-arm](https://www.youtube.com/watch?v=k4pZXfTepxA)**
+
+A short introduction to the mobile C-arm: X-ray imaging, 3D (CBCT) scanning, and how a 3D C-arm works together with surgical navigation and robotic bronchoscopy.
+The animations here were made for this video.
+
 ## About
 
 - A personal project, made with the help of AI.
-- The HTML files are the animation assets used in this demo video: https://www.youtube.com/watch?v=k4pZXfTepxA
 - These are simplified illustrations for general educational purposes and may differ from real equipment. For reference only.
 
 ## Usage
@@ -26,10 +30,14 @@ Free to use and modify. No credit needed. Provided as is.
 
 CT 与 CBCT 扫描的简单插画式演示动画。
 
+**观看视频：[A Quick Overview of the Mobile C-arm（移动 C 形臂快速概览）](https://www.youtube.com/watch?v=k4pZXfTepxA)**
+
+简要介绍移动 C 形臂：X 光成像、三维（CBCT）扫描，以及三维 C 形臂与手术导航、机器人支气管镜的联合应用。
+这里的动画就是为这期视频制作的。
+
 ## 关于
 
 - 个人项目，借助 AI 制作。
-- 这里的 HTML 文件是这个演示视频中用到的动画素材：https://www.youtube.com/watch?v=k4pZXfTepxA
 - 本项目为科普示意演示，做了较多简化，与实际设备可能存在一定差异，仅供参考。
 
 ## 使用

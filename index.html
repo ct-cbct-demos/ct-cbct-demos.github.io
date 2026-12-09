@@ -25,6 +25,16 @@
   a.card span{color:var(--dim);font-size:13px}
   .foot{margin-top:34px;padding-top:18px;border-top:1px solid var(--line);color:var(--dim);font-size:13px}
   .foot p+p{margin-top:6px}
+  a.video{display:flex;gap:18px;align-items:center;margin-top:22px;padding:14px;text-decoration:none;color:inherit;background:var(--panel);border:1px solid var(--accent);border-radius:12px;transition:.15s}
+  a.video:hover{background:#212d3b}
+  a.video img{width:240px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;flex:none;background:#000}
+  a.video div{display:flex;flex-direction:column;gap:4px;min-width:0}
+  a.video small{color:var(--dim);font-size:13px}
+  a.video b{color:var(--hi);font-size:17px;line-height:1.4}
+  a.video span{color:var(--dim);font-size:13px}
+  a.video em{align-self:flex-start;margin-top:6px;font-style:normal;font-weight:700;font-size:13px;background:var(--accent);color:#062126;border-radius:7px;padding:5px 12px}
+  .note{color:var(--dim);font-size:13px;margin:12px 0 26px}
+  @media (max-width:560px){a.video{flex-direction:column;align-items:stretch}a.video img{width:100%}}
 </style>
 </head>
 <body>
@@ -33,7 +43,17 @@
     <h1 data-i18n="title">CT / CBCT Demo Animations</h1>
     <div class="langsw"><button id="langZH">中文</button><button id="langEN" class="on">EN</button></div>
   </div>
-  <p class="lead" data-i18n="lead">Simple illustration animations. Open one to view it online, or download the files to edit them yourself.</p>
+  <a class="video" href="https://www.youtube.com/watch?v=k4pZXfTepxA" target="_blank" rel="noopener">
+    <img src="https://i.ytimg.com/vi/k4pZXfTepxA/hqdefault.jpg" alt="A Quick Overview of the Mobile C-arm">
+    <div>
+      <small data-i18n="vk">Watch the video:</small>
+      <b data-i18n="vt">A Quick Overview of the Mobile C-arm</b>
+      <span data-i18n="vd">A short introduction to the mobile C-arm: X-ray imaging, 3D (CBCT) scanning, and how a 3D C-arm works together with surgical navigation and robotic bronchoscopy.</span>
+      <span data-i18n="vm">The animations on this page were made for this video.</span>
+      <em data-i18n="vb">▶ Watch on YouTube</em>
+    </div>
+  </a>
+  <p class="note" data-i18n="note">Made with the help of AI. Simplified for general education; real equipment may differ.</p>
 
   <div class="grid">
     <a class="card" href="cbct-scan-demo.html"><b data-i18n="c1">CBCT Scan Demo</b><span data-i18n="d1">C-arm with a cone beam and a flat-panel detector.</span></a>
@@ -47,16 +67,13 @@
   </div>
 
   <div class="foot">
-    <p data-i18n="f1">A personal project, made with the help of AI. These are simplified illustrations for general educational purposes and may differ from real equipment. For reference only.</p>
-    <p data-i18n="f0">Animation assets used in <a href="https://www.youtube.com/watch?v=k4pZXfTepxA" target="_blank" rel="noopener" style="color:inherit">this demo video</a>.</p>
-    <p data-i18n="f2">Free to use and modify. No credit needed. Provided as is.</p>
+    <p data-i18n="f2">Free to use and modify. No credit needed. Provided as is. Open any demo to view it online.</p>
   </div>
 </div>
 
 <script>
 const I18N = {
   title:{zh:'CT / CBCT 演示动画', en:'CT / CBCT Demo Animations'},
-  lead:{zh:'简单的插画式演示动画。点开可以在线浏览，也可以下载文件自己修改。', en:'Simple illustration animations. Open one to view it online, or download the files to edit them yourself.'},
   c1:{zh:'CBCT 扫描演示', en:'CBCT Scan Demo'}, d1:{zh:'C 形臂带着锥形束和平板探测器。', en:'C-arm with a cone beam and a flat-panel detector.'},
   c2:{zh:'CT 扫描演示', en:'CT Scan Demo'}, d2:{zh:'CT 机架带着射线源和弧形探测器。', en:'CT gantry with a source and an arc detector.'},
   c3:{zh:'CBCT 胸部旋转', en:'CBCT Chest Rotation'}, d3:{zh:'旋转的胸部视图，支持播放 / 循环。', en:'Rotating chest views with play / loop.'},
@@ -65,9 +82,13 @@ const I18N = {
   c6:{zh:'锥形束照射平板', en:'Cone Beam on a Plate'}, d6:{zh:'锥形束照射到一块平板上。', en:'A cone beam hitting a flat plate.'},
   c7:{zh:'弧形探测器与射线束', en:'Arc Detector & Beam'}, d7:{zh:'顶面带网格的弧形探测器和扇形射线束。', en:'Arc detector with a top grid and a fan beam.'},
   c8:{zh:'人形进床穿过机架', en:'Table Through the Gantry'}, d8:{zh:'人形躺在床上滑入 CT 机架。', en:'A figure on a table sliding through a CT gantry.'},
-  f1:{zh:'个人项目，借助 AI 制作。本项目为科普示意演示，做了较多简化，与实际设备可能存在一定差异，仅供参考。', en:'A personal project, made with the help of AI. These are simplified illustrations for general educational purposes and may differ from real equipment. For reference only.'},
-  f0:{zh:'这些是<a href="https://www.youtube.com/watch?v=k4pZXfTepxA" target="_blank" rel="noopener" style="color:inherit">这个演示视频</a>中用到的动画素材。', en:'Animation assets used in <a href="https://www.youtube.com/watch?v=k4pZXfTepxA" target="_blank" rel="noopener" style="color:inherit">this demo video</a>.'},
-  f2:{zh:'随便用，随便改，不需要注明出处。按现状提供。', en:'Free to use and modify. No credit needed. Provided as is.'}
+  vk:{zh:'观看视频：', en:'Watch the video:'},
+  vt:{zh:'A Quick Overview of the Mobile C-arm（移动 C 形臂快速概览）', en:'A Quick Overview of the Mobile C-arm'},
+  vd:{zh:'简要介绍移动 C 形臂：X 光成像、三维（CBCT）扫描，以及三维 C 形臂与手术导航、机器人支气管镜的联合应用。', en:'A short introduction to the mobile C-arm: X-ray imaging, 3D (CBCT) scanning, and how a 3D C-arm works together with surgical navigation and robotic bronchoscopy.'},
+  vm:{zh:'本页的动画就是为这期视频制作的。', en:'The animations on this page were made for this video.'},
+  vb:{zh:'▶ 在 YouTube 观看', en:'▶ Watch on YouTube'},
+  note:{zh:'借助 AI 制作。为科普做了简化，与实际设备可能存在差异。', en:'Made with the help of AI. Simplified for general education; real equipment may differ.'},
+  f2:{zh:'可自由使用和修改，无需注明出处，按现状提供。点开任意动画即可在线浏览。', en:'Free to use and modify. No credit needed. Provided as is. Open any demo to view it online.'}
 };
 function applyLang(l){
   document.documentElement.lang = l==='zh' ? 'zh' : 'en';
