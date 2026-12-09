@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CBCT 锥形束扫描交互演示</title>
+<style>
+  :root{
+    --panel-bg:#14181d;
+    --panel-bg2:#1b2129;
+    --panel-line:#2a323d;
+    --accent:#45b8c8;
+    --txt:#d7dde4;
+    --txt-dim:#8b95a1;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{height:100%;}
+  body{
+    display:flex;
+    font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    background:#000;
+    color:var(--txt);
+    overflow:hidden;
+  }
+  /* ============ 左侧控制面板 ============ */
+  #panel{
+    width:320px;
+    min-width:320px;
+    height:100vh;
+    overflow-y:auto;
+    background:var(--panel-bg);
+    border-right:2px solid var(--accent);
+    padding:14px 14px 40px;
+  }
+  #panel h1{
+    display:flex;align-items:flex-start;justify-content:space-between;gap:8px;
+    font-size:15px;
+    letter-spacing:2px;
+    color:var(--accent);
+    padding:4px 2px 12px;
+    border-bottom:1px solid var(--panel-line);
+    margin-bottom:10px;
+  }
+  #panel h1 .ti{font-style:normal;}
+  #panel h1 .sub{color:var(--txt-dim);font-size:11px;letter-spacing:1px;display:block;margin-top:3px;font-weight:normal;}
+  .langsw{display:flex;border:1px solid var(--panel-line);border-radius:6px;overflow:hidden;flex:none;letter-spacing:0;}
+  .langsw button{border:none;background:none;color:var(--txt-dim);padding:4px 9px;font-size:11px;cursor:pointer;font-family:inherit;}
+  .langsw button.on{background:var(--accent);color:#062126;font-weight:700;}
+  details.sec.fixed summary{cursor:default;pointer-events:none;}
+  details.sec.fixed summary::before{display:none;}
+  .sec-body > .sub-label:first-child{margin-top:4px;border-top:none;padding-top:0;}
+  details.sec{
+    background:var(--panel-bg2);
+    border:1px solid var(--panel-line);
+    border-radius:8px;
+    margin-bottom:10px;
+    overflow:hidden;
+  }
+  details.sec summary{
+    cursor:pointer;
+    padding:9px 12px;
+    font-size:13px;
+    font-weight:600;
+    color:var(--txt);
+    list-style:none;
+    user-select:none;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  details.sec summary::before{
+    content:"";
+    width:8px;height:8px;
+    border-right:2px solid var(--accent);
+    border-bottom:2px solid var(--accent);
+    transform:rotate(-45deg);
+    transition:transform .15s;
+    flex:none;
+  }
+  details.sec[open] summary::before{transform:rotate(45deg);}
+  .sec-body{padding:4px 12px 12px;border-top:1px solid var(--panel-line);}
+  .row{margin:10px 0 2px;}
+  .row-label{
+    display:flex;justify-content:space-between;
+    font-size:12px;color:var(--txt-dim);
+    margin-bottom:4px;
+  }
+  .row-label b{color:var(--txt);font-weight:500;}
+  .row-label .val{color:var(--accent);font-variant-numeric:tabular-nums;}
+  input[type=range]{
+    width:100%;
+    accent-color:var(--accent);
+    height:18px;
+    cursor:pointer;
+  }
+  .color-row{
+    display:flex;align-items:center;gap:8px;margin:9px 0 2px;
+  }
+  .color-row .cl{flex:1;font-size:12px;color:var(--txt);}
+  .color-row input[type=color]{
+    width:34px;height:26px;border:1px solid var(--panel-line);
+    border-radius:5px;background:none;padding:1px;cursor:pointer;
+  }
+  .color-row input[type=text]{
+    width:76px;
+    background:#0d1116;
+    border:1px solid var(--panel-line);
+    border-radius:5px;
+    color:var(--txt);
+    font-size:12px;
+    font-family:Consolas,monospace;
+    padding:5px 6px;
+    text-transform:lowercase;
+  }
+  .color-row input[type=text]:focus{outline:1px solid var(--accent);}
+  .seg{
+    display:flex;gap:4px;margin:9px 0 2px;
+    background:#0d1116;border:1px solid var(--panel-line);
+    border-radius:6px;padding:3px;
+  }
+  .seg button{
+    flex:1;border:none;background:none;color:var(--txt-dim);
+    font-size:12px;padding:6px 2px;border-radius:4px;cursor:pointer;
+    transition:background .12s,color .12s;
+    font-family:inherit;
+  }
+  .seg button.on{background:var(--accent);color:#062126;font-weight:600;}
+  .btn{
+    display:block;width:100%;
+    margin:9px 0 2px;
+    padding:9px;
+    border:1px solid var(--accent);
+    background:transparent;color:var(--accent);
+    font-size:13px;font-weight:600;
+    border-radius:6px;cursor:pointer;
+    font-family:inherit;
+    transition:background .12s,color .12s;
+  }
+  .btn:hover{background:rgba(69,184,200,.12);}
+  .btn.primary{background:var(--accent);color:#062126;}
+  .btn.warn{border-color:#e0b040;color:#e0b040;}
+  .btn.warn.firing{background:#e0b040;color:#241a00;}
+  .hint{font-size:11px;color:var(--txt-dim);margin-top:6px;line-height:1.5;}
+  .sub-label{font-size:11px;color:var(--accent);letter-spacing:1px;margin:12px 0 0;border-top:1px dashed var(--panel-line);padding-top:8px;}
+  /* ============ 角度圆盘 ============ */
+  .dial-wrap{display:flex;flex-direction:column;align-items:center;margin:12px 0 4px;}
+  .dial{touch-action:none;cursor:pointer;display:block;}
+  .dial-inputs{display:flex;gap:14px;margin-top:8px;width:100%;justify-content:center;}
+  .dial-inp{display:flex;flex-direction:column;align-items:center;gap:3px;}
+  .dial-inp label{font-size:11px;letter-spacing:.5px;}
+  .dial-inp .ls{color:#57c06a;}
+  .dial-inp .le{color:#e2564f;}
+  .dial-inp input{
+    width:78px;background:#0d1116;border:1px solid var(--panel-line);
+    border-radius:5px;color:var(--txt);font-size:13px;font-family:Consolas,monospace;
+    padding:5px 6px;text-align:center;
+  }
+  .dial-inp input:focus{outline:1px solid var(--accent);}
+  /* ============ 右侧演示区 ============ */
+  #stage{
+    flex:1;height:100vh;
+    display:flex;align-items:center;justify-content:center;
+    background:#000;
+    transition:background .25s;
+    position:relative;
+  }
+  #stage.white{background:#ffffff;}
+  #stage svg{width:min(96vh,96%);height:min(96vh,96%);display:block;}
+  #beamPath{transition:opacity .18s;}
+  #modeTag{
+    display:none;
+    position:absolute;top:14px;right:18px;
+    font-size:11px;letter-spacing:1.5px;
+    color:var(--txt-dim);
+    background:rgba(20,24,29,.75);
+    border:1px solid var(--panel-line);
+    padding:5px 10px;border-radius:5px;
+    pointer-events:none;
+  }
+  #panel::-webkit-scrollbar{width:8px;}
+  #panel::-webkit-scrollbar-thumb{background:#2a323d;border-radius:4px;}
+</style>
+</head>
+<body>
+
+<div id="panel">
+  <h1>
+    <div><i class="ti" data-zh="CBCT 锥形束扫描演示">CBCT 锥形束扫描演示</i><span class="sub" data-zh="CONTROL PANEL · 参数控制台">CONTROL PANEL · 参数控制台</span></div>
+    <div class="langsw"><button id="langZH">中文</button><button id="langEN" class="on">EN</button></div>
+  </h1>
+  <div id="controls"></div>
+</div>
+
+<div id="stage">
+  <div id="modeTag">静止 · 射线关闭</div>
+  <svg id="scene" viewBox="-452 -442 904 922" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <pattern id="dotP" width="20" height="20" patternUnits="userSpaceOnUse">
+        <circle cx="10" cy="10" r="2.4" fill="#fbeb90"/>
+      </pattern>
+    </defs>
+    <!-- 被扫描物体：横断面 / 模拟人体（互斥） -->
+    <g id="bodyG"></g>
+    <g id="simG">
+      <ellipse id="simTorso"/>
+      <circle id="simEarL"/>
+      <circle id="simEarR"/>
+      <path id="simNose" d="M -3,-12 Q 0,-16.5 3,-12 L 13,9 Q 15,13 10.5,13 L -10.5,13 Q -15,13 -13,9 Z"/>
+      <circle id="simHead"/>
+    </g>
+    <!-- 旋转部件（刚性整体，一起绕圆弧中心旋转）：C形臂罩壳 → 射线束 → 平板探测器 → 射线源 -->
+    <g id="rotor">
+      <g id="carmG">
+        <!-- 四个纯色元素：环形圆弧 + 上外框（探测器外侧）+ 上矩形（嵌探测器）+ 下矩形（嵌射线源）；填充/描边统一管理 -->
+        <path id="carmArc"/>
+        <rect id="carmTopOuter"/>
+        <rect id="carmTop"/>
+        <rect id="carmBot"/>
+      </g>
+      <path id="beamPath"/>
+      <g id="detG">
+        <rect id="detRect" rx="4"/>
+        <line id="detFace"/>
+      </g>
+      <g id="sourceG">
+        <polygon id="srcPoly"/>
+        <circle id="srcCircle"/>
+      </g>
+    </g>
+  </svg>
+</div>
+
+<script>
+"use strict";
+/* ================= 状态 ================= */
+const S = {
+  bg:'black',
+  playing:false,
+  speed:60,                 // °/s（CBCT 转速远低于螺旋 CT）
+  angle:0,                  // 当前行程角（已扫过的角度，始终为正）
+  startAngle:262,             // 起始位置（绝对角度，0° = 探测器在正上方、射线源在正下方）
+  endAngle:102,             // 结束位置（绝对角度）
+  rotDir:1,                 // 旋转方向：1 顺时针 | -1 逆时针
+  editTarget:'start',       // 圆盘当前正在编辑的手柄：start | end
+  committed:false,          // 是否已点「确定」或「转动到起始位置」，机架就位待命
+  loopPlay:false,           // 循环播放开关
+  demoIdle:true,            // 演示模式初始姿态：机架保持在 0°（探测器正上方、源正下方）
+  seek:{active:false,from:0,to:0,elapsed:0,dur:1},   // 平滑转到某角度的过渡动画
+  beamMode:'toggle',        // toggle | pulse | auto
+  beamOn:false,
+  pulse:{ rate:3, dur:120, infinite:true, count:20 },
+  source:{ size:80, radius:330, fill:'#1d4778', stroke:'#000000', strokeW:1.5 },
+  det:{ radius:218, width:300, thick:26, color:'#45b8c8', offset:0 },   // 平板：距圆心距离、板长、板厚、横向偏移
+  carm:{                                                                 // C 形臂（四个纯色元素：环弧 + 上外框 + 上矩形 + 下矩形）
+    show:true,
+    mode:'opaque',                   // opaque 正常模式（不透明遮挡，默认）| xray 透视模式（半透明）
+    opacity:0.24,                    // 透视模式下的透明度（用户手动值，不被模式切换覆盖）
+    opaqueOpacity:1,                 // 正常模式下的透明度
+    // 统一填充与统一描边
+    fill:'#ffffff', stroke:'#000000', strokeW:2, strokeOn:true,
+    arc:{ radius:352, thick:65, span:190, offset:0, corner:10 },
+    topOuter:{ w:124, h:183, rx:10, dx:-7, dy:-300 },   // 探测器外侧新矩形
+    top:{ w:326, h:51, rx:4, dx:-2, dy:-229 },          // 上矩形（嵌探测器）
+    bot:{ w:242, h:167, rx:7, dx:-2, dy:340 }           // 下矩形（嵌射线源）
+  },
+  beam:{ color:'#cfe863', opacity:0.21 },
+  body:{
+    show:true, kind:'sim',
+    cross:{ scale:0.7, x:-7, y:0 },
+    sim:{
+      scale:0.77, x:0, y:12, strokeW:2,
+      headR:82, headDX:0, headDY:-30, headFill:'#141414', headStroke:'#f2b28f',
+      torsoRX:170, torsoRY:75, torsoDX:0, torsoDY:-12, torsoFill:'#f6c3a2', torsoStroke:'#e8956d',
+      nose:{ size:1, dx:0, dy:-108, fill:'#f6c3a2', stroke:'#3a2a20' },
+      ear:{ r:15, dist:172, dy:-28, fill:'#f6c3a2', stroke:'#3a2a20' }
+    }
+  }
+};
+const AUTO_STROKES = [       // 背景切换时自动翻转的描边颜色
+  {obj:()=>S.source, key:'stroke'}
+];
+
+const $ = id => document.getElementById(id);
+const refreshers = [];
+
+/* ================= 中英文 ================= */
+let LANG='en';
+const EN={
+'CBCT 锥形束扫描演示':'CBCT Cone-Beam Scan Demo','CONTROL PANEL · 参数控制台':'CONTROL PANEL',
+'使用说明':'How to Use',
+'<b>准备：</b>在「扫描过程动画」里设好起点、终点角度和旋转方向（已有默认值，可直接跳过）。<br><br><b>演示扫描：按「快捷操作」的编号依次点击</b><br>① 复位到默认姿态<br>② 显示 / 隐藏罩壳（按需）<br>③ 正常 / 透视（想看内部选透视）<br>④ 转动到起始位置，等 C 形臂停稳<br>⑤ 发射射线<br>⑥ 开始扫描<br>扫描结束后，再点一次 ⑤ 停止发射。<br><br>先就位、再出射线、最后旋转扫描，演示效果更接近真实 CBCT。<br><br>其余模块用来调整外观；点击模块标题可折叠 / 展开；「重置全部参数」回到默认。':
+'<b>Setup:</b> set the start angle, end angle and direction in "Scan Process Animation" (defaults are ready, so you can skip this).<br><br><b>Run a scan: click the "Quick Controls" buttons in number order</b><br>① Reset to Default Pose<br>② Show / Hide Shell (optional)<br>③ Normal / X-ray (choose X-ray to see inside)<br>④ Rotate to Start, and wait for the C-arm to stop<br>⑤ Fire Beam<br>⑥ Start Scan<br>When the scan ends, click ⑤ again to stop the beam.<br><br>Position first, then beam on, then rotate: this looks closer to a real CBCT scan.<br><br>Other modules change the appearance; click a module title to collapse / expand it; "Reset All" restores the defaults.',
+'快捷操作':'Quick Controls','扫描过程动画':'Scan Process Animation','C 形臂罩壳':'C-arm Shell','射线束与射线源':'Beam & Source','平板探测器':'Flat-panel Detector','被扫描物体':'Scanned Object','其他':'Other',
+'① 复位到默认姿态':'① Reset to Default Pose','② 显示罩壳':'② Show Shell','② 隐藏罩壳':'② Hide Shell','③ 正常(遮挡)':'③ Normal (opaque)','③ 透视(半透)':'③ X-ray (translucent)',
+'④ 转动到起始位置':'④ Rotate to Start','④ 就位中…':'④ Moving…','⑥ 开始扫描':'⑥ Start Scan','⑥ 暂停扫描':'⑥ Pause Scan','⑤ ':'⑤ ',
+'黑色背景':'Black BG','白色背景':'White BG','CBCT 扫描参数 · 起点/终点':'CBCT Scan · Start / End','↻ 顺时针':'↻ Clockwise','↺ 逆时针':'↺ Counter-clockwise',
+'扫描弧':'Scan arc','● 起点':'● Start','● 终点':'● End',
+'拖动圆盘上的<b style="color:#57c06a">绿色起点</b>／<b style="color:#e2564f">红色终点</b>手柄，或直接输入角度；右侧机架会实时预览到你正在设定的那个位置。0° = 探测器在正上方、射线源在正下方（即 C 形臂默认姿态），角度顺时针增大。青色高亮弧 = 实际扫描范围。':
+'Drag the <b style="color:#57c06a">green start</b> / <b style="color:#e2564f">red end</b> handle on the dial, or type an angle; the gantry on the right previews the position being set. 0° = detector at the top, source at the bottom (the default C-arm pose); angles increase clockwise. The cyan arc = the actual scan range.',
+'✓ 确定并复位到起点':'✓ Confirm & Return to Start','旋转速度':'Rotation speed',
+'▶ 开始扫描':'▶ Start Scan','⏸ 暂停扫描':'⏸ Pause Scan','⟲ 回到起始位置':'⟲ Back to Start','播放一次':'Play once','循环播放':'Loop',
+'「播放一次」到终点即停；「循环播放」到终点后自动回起点重复。':'"Play once" stops at the end; "Loop" returns to the start and repeats.',
+'射线束发射':'Beam Emission','开关式':'Toggle','脉冲(单次)':'Pulse (single)','自动脉冲':'Auto pulse',
+'⚡ 停止发射':'⚡ Stop Firing','⚡ 发射射线（持续）':'⚡ Fire Beam (continuous)','⚡ 发射脉冲（单次）':'⚡ Fire Pulse (single)','⏹ 停止自动脉冲':'⏹ Stop Auto Pulse','▶ 启动自动脉冲':'▶ Start Auto Pulse',
+'自动脉冲参数':'Auto Pulse Settings','发射频率':'Fire rate','单次脉冲时长':'Pulse duration','无限循环':'Endless','固定次数':'Fixed count','固定发射次数':'Pulse count',' 次/s':' /s',' 次':' pulses',
+'自动脉冲与扫描运动相互独立：可静止频闪，也可边旋转边脉冲曝光。':'Auto pulse and scanning motion are independent: strobe while still, or pulse-expose while rotating.',
+'显示罩壳':'Show shell','隐藏罩壳':'Hide shell','正常模式(遮挡)':'Normal (opaque)','透视模式(半透)':'X-ray (translucent)','透视模式透明度':'X-ray mode opacity','正常模式透明度':'Normal mode opacity',
+'罩壳始终画在射线源、探测器、射线束之上。<b>正常模式</b>用不透明遮挡（默认 100% 遮住内部元件）；<b>透视模式</b>用半透明模拟隔壳看透。两种模式的透明度独立记忆，切换互不覆盖。':
+'The shell is always drawn above the source, detector and beam. <b>Normal</b> uses opaque cover (100% hides the inner parts by default); <b>X-ray</b> uses translucency to see through the shell. Each mode remembers its own opacity, so switching never overwrites the other.',
+'统一填充与描边（作用于全部 C 臂元素）':'Unified fill & stroke (all C-arm elements)','统一填充色':'Unified fill','显示描边':'Show stroke','隐藏描边':'Hide stroke','统一描边色':'Unified stroke color','统一描边宽度':'Unified stroke width',
+'元素一 · C 环弧':'Element 1 · C ring arc','圆弧半径（中心线）':'Arc radius (centerline)','圆弧粗细':'Arc thickness','弧长（角度跨度）':'Arc length (angular span)','朝向偏移':'Orientation offset','端部圆角（四角同步）':'End corner radius (all four)',
+'偏移 0° = 弧心在正右方、开口正朝左。端部圆角作用于环段两端的四个角、同步变化，实际生效值自动钳制在粗细一半以内。':'Offset 0° = arc center on the right, opening facing left. End corner radius applies to the four corners at both ends of the ring segment together; the effective value is clamped to half the thickness.',
+'元素二 · 上外框（探测器外侧）':'Element 2 · Upper frame (outside the detector)','元素三 · 上矩形（嵌探测器）':'Element 3 · Upper rectangle (holds the detector)','元素四 · 下矩形（嵌射线源）':'Element 4 · Lower rectangle (holds the source)',
+'宽度':'Width','高度':'Height','圆角':'Corner radius','水平位置 X':'Position X','垂直位置 Y':'Position Y',
+'锥形射线束':'Cone beam','射线束颜色':'Beam color','透明度':'Opacity',
+'射线源':'Source','图标大小':'Icon size','径向位置（距圆心）':'Radial position (from center)','描边宽度':'Stroke width','填充颜色':'Fill color','描边颜色':'Stroke color',
+'距圆心距离':'Distance from center','平板长度':'Panel length','平板厚度':'Panel thickness','横向偏移（沿板滑动）':'Lateral offset (slide along panel)','探测器颜色':'Detector color',
+'显示':'Show','隐藏':'Hide','人体横断面':'Cross-section','模拟人体':'Simulated body','横断面参数':'Cross-section settings','缩放':'Scale',
+'模拟人体 · 整体（头+身体联动）':'Simulated body · Overall (head + torso)','整体缩放':'Overall scale','整体位置 X':'Overall position X','整体位置 Y':'Overall position Y',
+'模拟人体 · 头（圆形）':'Simulated body · Head (circle)','头部半径':'Head radius','头部偏移 X':'Head offset X','头部偏移 Y':'Head offset Y','头部填充色':'Head fill','头部描边色':'Head stroke',
+'模拟人体 · 身体（椭圆）':'Simulated body · Torso (ellipse)','身体横轴半径':'Torso horizontal radius','身体纵轴半径':'Torso vertical radius','身体偏移 X':'Torso offset X','身体偏移 Y':'Torso offset Y','身体填充色':'Torso fill','身体描边色':'Torso stroke',
+'模拟人体 · 鼻子（圆角三角形）':'Simulated body · Nose (rounded triangle)','鼻子大小（等比）':'Nose size (proportional)','鼻子偏移 X':'Nose offset X','鼻子偏移 Y':'Nose offset Y','鼻子填充色':'Nose fill','鼻子描边色':'Nose stroke',
+'模拟人体 · 耳朵（左右一体对称）':'Simulated body · Ears (symmetric)','耳朵大小（半径）':'Ear size (radius)','两耳间距':'Ear spacing','耳朵垂直位置 Y':'Ear vertical position Y','耳朵填充色':'Ear fill','耳朵描边色':'Ear stroke',
+'↺ 重置全部参数':'↺ Reset All'
+};
+const tr=zh=> LANG==='zh' ? zh : (EN[zh]!==undefined ? EN[zh] : zh);
+
+/* ================= 生成简化人体横断面 ================= */
+function buildBody(){
+  const g = $('bodyG');
+  const P = [];
+  P.push(`<ellipse rx="196" ry="131" fill="#f1cf4b" stroke="#ece2a2" stroke-width="7"/>`);
+  P.push(`<ellipse rx="192" ry="127" fill="url(#dotP)" opacity="0.55"/>`);
+  P.push(`<ellipse rx="170" ry="108" fill="#f09fae"/>`);
+  P.push(`<ellipse rx="154" ry="94" fill="#e8829c"/>`);
+  P.push(`<ellipse cx="-82" cy="2" rx="62" ry="80" fill="#8a4a70" transform="rotate(9 -82 2)"/>`);
+  P.push(`<ellipse cx="86" cy="2" rx="65" ry="80" fill="#8a4a70" transform="rotate(-9 86 2)"/>`);
+  const ribAngles = [205,235,268,305,335, 25,55,155];
+  for(const a of ribAngles){
+    const rad = a*Math.PI/180;
+    const ex=161, ey=100;
+    const cx=ex*Math.cos(rad), cy=ey*Math.sin(rad);
+    let tx=-ex*Math.sin(rad), ty=ey*Math.cos(rad);
+    const L=Math.hypot(tx,ty); tx/=L; ty/=L;
+    P.push(`<line x1="${(cx-tx*15).toFixed(1)}" y1="${(cy-ty*15).toFixed(1)}" x2="${(cx+tx*15).toFixed(1)}" y2="${(cy+ty*15).toFixed(1)}" stroke="#fdf6ec" stroke-width="8" stroke-linecap="round" opacity="0.92"/>`);
+  }
+  P.push(`<path d="M -32,-64 C -8,-86 40,-84 52,-56 C 66,-24 58,10 40,26 C 24,40 -2,42 -18,28 C -40,12 -30,0 -40,-12 C -52,-26 -50,-48 -32,-64 Z" fill="#e87f9d"/>`);
+  P.push(`<ellipse cx="10" cy="-40" rx="34" ry="28" fill="#f6bfd0"/>`);
+  P.push(`<circle cx="-20" cy="-12" r="10" fill="#ffffff"/>`);
+  P.push(`<circle cx="-27" cy="14" r="6.5" fill="#6e2f4d"/>`);
+  P.push(`<circle cx="34" cy="18" r="9" fill="#d96a86" stroke="#f6bfd0" stroke-width="3"/>`);
+  P.push(`<rect x="42" y="0" width="26" height="9" rx="4.5" fill="#f6bfd0" transform="rotate(14 42 0)"/>`);
+  P.push(`<circle cx="8" cy="34" r="12" fill="#f0a3b8"/>`);
+  P.push(`<path d="M -22,46 Q 0,38 22,46 L 26,66 Q 30,64 42,70 Q 34,80 26,78 L 14,96 L 6,118 Q 0,124 -6,118 L -14,96 L -26,78 Q -34,80 -42,70 Q -30,64 -26,66 Z" fill="#ffffff"/>`);
+  P.push(`<ellipse cx="0" cy="60" rx="15" ry="9.5" fill="#d96a86"/>`);
+  g.innerHTML = P.join('');
+}
+
+/* ================= 环形圆弧路径（实心环段，四角圆角同步） =================
+   Rc 中心线半径 | thick 粗细 | a1/a2 起止角(度, 屏幕坐标, 0°=正右方) | cr 端部圆角半径 */
+function annulusPath(Rc, thick, a1, a2, cr){
+  const D=Math.PI/180;
+  const Ro=Rc+thick/2, Ri=Math.max(Rc-thick/2, 4);
+  const span=Math.abs(a2-a1);
+  cr=Math.max(0, Math.min(cr, thick/2, (span*D*Ri)/2 - 0.5));
+  const pt=(r,a)=>[ (r*Math.cos(a*D)), (r*Math.sin(a*D)) ];
+  const dao=cr/Ro/D, dai=cr/Ri/D;      // 圆角对应的角度回退量（度）
+  const f=n=>n.toFixed(1);
+  const [x1,y1]=pt(Ro,a1+dao), [x2,y2]=pt(Ro,a2-dao);
+  const [c2x,c2y]=pt(Ro,a2), [e2ox,e2oy]=pt(Ro-cr,a2);
+  const [e2ix,e2iy]=pt(Ri+cr,a2), [c2ix,c2iy]=pt(Ri,a2);
+  const [x3,y3]=pt(Ri,a2-dai), [x4,y4]=pt(Ri,a1+dai);
+  const [c1ix,c1iy]=pt(Ri,a1), [e1ix,e1iy]=pt(Ri+cr,a1);
+  const [e1ox,e1oy]=pt(Ro-cr,a1), [c1ox,c1oy]=pt(Ro,a1);
+  const largeO=(span-2*dao)>180?1:0, largeI=(span-2*dai)>180?1:0;
+  return `M ${f(x1)} ${f(y1)}`
+    + ` A ${f(Ro)} ${f(Ro)} 0 ${largeO} 1 ${f(x2)} ${f(y2)}`
+    + ` Q ${f(c2x)} ${f(c2y)} ${f(e2ox)} ${f(e2oy)}`
+    + ` L ${f(e2ix)} ${f(e2iy)}`
+    + ` Q ${f(c2ix)} ${f(c2iy)} ${f(x3)} ${f(y3)}`
+    + ` A ${f(Ri)} ${f(Ri)} 0 ${largeI} 0 ${f(x4)} ${f(y4)}`
+    + ` Q ${f(c1ix)} ${f(c1iy)} ${f(e1ix)} ${f(e1iy)}`
+    + ` L ${f(e1ox)} ${f(e1oy)}`
+    + ` Q ${f(c1ox)} ${f(c1oy)} ${f(x1)} ${f(y1)} Z`;
+}
+
+/* ================= 几何渲染 ================= */
+function render(){
+  $('scene').parentElement.classList.toggle('white', S.bg==='white');
+
+  // 被扫描物体
+  const b=S.body;
+  $('bodyG').setAttribute('transform',`translate(${b.cross.x},${b.cross.y}) scale(${b.cross.scale})`);
+  $('bodyG').style.display = (b.show && b.kind==='cross')?'':'none';
+  const sm=b.sim, sG2=$('simG');
+  sG2.setAttribute('transform',`translate(${sm.x},${sm.y}) scale(${sm.scale})`);
+  sG2.style.display = (b.show && b.kind==='sim')?'':'none';
+  const tor=$('simTorso');
+  tor.setAttribute('cx',sm.torsoDX); tor.setAttribute('cy',sm.torsoDY);
+  tor.setAttribute('rx',sm.torsoRX); tor.setAttribute('ry',sm.torsoRY);
+  tor.setAttribute('fill',sm.torsoFill); tor.setAttribute('stroke',sm.torsoStroke);
+  tor.setAttribute('stroke-width',sm.strokeW);
+  const er=sm.ear;
+  const eL=$('simEarL'), eR=$('simEarR');
+  eL.setAttribute('cx',-er.dist/2); eR.setAttribute('cx',er.dist/2);
+  for(const e of [eL,eR]){
+    e.setAttribute('cy',er.dy); e.setAttribute('r',er.r);
+    e.setAttribute('fill',er.fill); e.setAttribute('stroke',er.stroke);
+    e.setAttribute('stroke-width',sm.strokeW);
+  }
+  const no=sm.nose, nEl=$('simNose');
+  nEl.setAttribute('transform',`translate(${no.dx},${no.dy}) scale(${no.size})`);
+  nEl.setAttribute('fill',no.fill); nEl.setAttribute('stroke',no.stroke);
+  nEl.setAttribute('stroke-width',(sm.strokeW/Math.max(no.size,0.01)).toFixed(2));
+  const hd=$('simHead');
+  hd.setAttribute('cx',sm.headDX); hd.setAttribute('cy',sm.headDY);
+  hd.setAttribute('r',sm.headR);
+  hd.setAttribute('fill',sm.headFill); hd.setAttribute('stroke',sm.headStroke);
+  hd.setAttribute('stroke-width',sm.strokeW);
+
+  // ---- 旋转部件几何（C形臂 + 源 + 探测器 = 刚性整体） ----
+  const Rs=S.source.radius, s=S.source.size;
+  // C 形臂（四个纯色元素；统一填充/描边；罩壳永远在最上层，两种模式区别仅在于透明度基线）
+  const ca=S.carm, cg=$('carmG');
+  cg.style.display = ca.show ? '' : 'none';
+  cg.setAttribute('opacity', ca.mode==='xray' ? ca.opacity : ca.opaqueOpacity);
+  const rotorEl=$('rotor');
+  if(rotorEl.lastElementChild!==cg) rotorEl.appendChild(cg);   // 罩壳永远置顶
+  const paint = (el)=>{
+    el.setAttribute('fill', ca.fill);
+    el.setAttribute('stroke', ca.strokeOn ? ca.stroke : 'none');
+    el.setAttribute('stroke-width', ca.strokeW);
+  };
+  // 元素一：环形圆弧
+  const A=ca.arc;
+  $('carmArc').setAttribute('d', annulusPath(A.radius, A.thick, A.offset-A.span/2, A.offset+A.span/2, A.corner));
+  paint($('carmArc'));
+  // 元素二/三/四：三个矩形（中心点定位；描边同一套参数）
+  const setRect=(el,e)=>{
+    el.setAttribute('x',e.dx-e.w/2); el.setAttribute('y',e.dy-e.h/2);
+    el.setAttribute('width',e.w); el.setAttribute('height',e.h);
+    el.setAttribute('rx',Math.min(e.rx,e.w/2,e.h/2));
+    paint(el);
+  };
+  setRect($('carmTopOuter'),ca.topOuter);
+  setRect($('carmTop'),ca.top);
+  setRect($('carmBot'),ca.bot);
+
+  // 射线源图标（底部，嵌入 C 臂圆头，指向圆心/上方）
+  const sg=$('sourceG');
+  sg.setAttribute('transform',`translate(0,${Rs}) scale(1,-1)`);
+  $('srcCircle').setAttribute('cy',(-0.36*s).toFixed(1));
+  $('srcCircle').setAttribute('r',(0.52*s).toFixed(1));
+  $('srcCircle').setAttribute('fill',S.source.fill);
+  $('srcCircle').setAttribute('stroke',S.source.stroke);
+  $('srcCircle').setAttribute('stroke-width',S.source.strokeW);
+  $('srcPoly').setAttribute('points',
+    `${-0.27*s},${-0.06*s} ${0.27*s},${-0.06*s} ${0.56*s},${0.62*s} ${-0.56*s},${0.62*s}`);
+  $('srcPoly').setAttribute('fill',S.source.fill);
+  $('srcPoly').setAttribute('stroke',S.source.stroke);
+  $('srcPoly').setAttribute('stroke-width',S.source.strokeW);
+
+  // 平板探测器（水平放置，顶部，嵌入 C 臂横臂下沿，受照面朝向圆心/下方）
+  const d=S.det;
+  const dy = -d.radius;                     // 平板内侧受照面（朝向圆心一侧）的 y 坐标
+  const dr=$('detRect');
+  dr.setAttribute('x', -d.width/2 + d.offset);
+  dr.setAttribute('y', dy - d.thick);
+  dr.setAttribute('width', d.width);
+  dr.setAttribute('height', d.thick);
+  dr.setAttribute('fill', d.color);
+  // 内侧受照面高亮线
+  const df=$('detFace');
+  df.setAttribute('x1', -d.width/2 + d.offset); df.setAttribute('y1', dy);
+  df.setAttribute('x2',  d.width/2 + d.offset); df.setAttribute('y2', dy);
+  df.setAttribute('stroke', '#ffffff'); df.setAttribute('stroke-width', 2);
+  df.setAttribute('opacity', 0.55);
+
+  // 锥形射线束：顶点在源图标上端（朝圆心一侧），向上展开，底边精确落在平板受照面两个端点
+  const apexY=Rs-0.5*s;
+  const bx1=-d.width/2 + d.offset, bx2=d.width/2 + d.offset;
+  $('beamPath').setAttribute('d',
+    `M 0 ${apexY.toFixed(2)} L ${bx1.toFixed(2)} ${dy.toFixed(2)} L ${bx2.toFixed(2)} ${dy.toFixed(2)} Z`);
+  $('beamPath').setAttribute('fill',S.beam.color);
+  $('beamPath').style.opacity = S.beamOn ? S.beam.opacity : 0;
+
+  // 机架角度优先级：seek 过渡 > 播放中/已就位 > 演示默认姿态 > 编辑预览
+  let shownAngle;
+  if(S.seek.active){
+    const t=Math.min(S.seek.elapsed/S.seek.dur,1);
+    shownAngle = S.seek.from + (S.seek.to - S.seek.from)*t;
+  }else if(S.playing || S.committed){
+    shownAngle = S.startAngle + S.rotDir*S.angle;
+  }else if(S.demoIdle){
+    shownAngle = 0;                                            // 默认姿态：探测器正上方、射线源正下方
+  }else{
+    shownAngle = (S.editTarget==='end') ? S.endAngle : S.startAngle;
+  }
+  $('rotor').setAttribute('transform',`rotate(${((shownAngle%360)+360)%360})`);
+
+  // 状态标签
+  let stateTxt;
+  if(S.seek.active) stateTxt = '转到起始位置中';
+  else if(S.playing) stateTxt = `扫描中 ${S.speed}°/s`;
+  else if(S.committed) stateTxt = '就绪 · 停在起点';
+  else if(S.demoIdle) stateTxt = '演示默认姿态';
+  else stateTxt = `设定${S.editTarget==='end'?'结束':'起始'}位置`;
+  $('modeTag').textContent =
+    stateTxt +
+    ` · ${S.rotDir===1?'顺时针':'逆时针'} ${Math.round(S.startAngle)}°→${Math.round(S.endAngle)}° (${Math.round(totalSweep())}°)` + ' · ' +
+    (typeof autoRunning!=='undefined' && autoRunning && S.beamMode==='auto'
+      ? `自动脉冲 ${S.pulse.rate}次/s${S.pulse.infinite?'':' ×'+S.pulse.count}`
+      : (S.beamOn?'射线发射中':'射线关闭'));
+}
+
+/* ================= 扫描弧度计算 =================
+   从起始角沿所选方向转到结束角所需的行程（0~360°；两角相同视为整圈 360°）*/
+function totalSweep(){
+  let diff = S.rotDir===1 ? (S.endAngle - S.startAngle) : (S.startAngle - S.endAngle);
+  diff = ((diff % 360) + 360) % 360;
+  return diff===0 ? 360 : diff;
+}
+
+/* ================= 动画循环（起始→结束播放 + 平滑就位 seek） ================= */
+let lastT=null;
+function loop(t){
+  if(lastT!==null){
+    const dt=(t-lastT)/1000;
+    if(S.seek.active){
+      S.seek.elapsed += dt;
+      if(S.seek.elapsed>=S.seek.dur){
+        S.seek.active=false;
+        S.demoIdle=false; S.committed=true; S.angle=0;   // seek 完成后就位到起点
+        demoSyncAll && demoSyncAll();
+      }
+      render();
+    }else if(S.playing){
+      let a=S.angle + S.speed*dt;
+      const end=totalSweep();
+      if(a>=end){
+        if(S.loopPlay){ a=0; }
+        else { a=end; S.playing=false; playBtnRefresh(); demoSyncAll && demoSyncAll(); }
+      }
+      S.angle=a;
+      render();
+    }
+  }
+  lastT=t;
+  requestAnimationFrame(loop);
+}
+
+/* ================= 面板控件工厂 ================= */
+const C=$('controls');
+function section(title,open=true,fixed=false){
+  const d=document.createElement('details');
+  d.className='sec'+(fixed?' fixed':''); if(open||fixed)d.open=true;
+  d.innerHTML=`<summary data-zh="${title}">${tr(title)}</summary><div class="sec-body"></div>`;
+  if(fixed) d.querySelector('summary').addEventListener('click',e=>e.preventDefault());
+  C.appendChild(d);
+  return d.querySelector('.sec-body');
+}
+function slider(parent,label,min,max,step,get,set,unit=''){
+  const row=document.createElement('div'); row.className='row';
+  row.innerHTML=`<div class="row-label"><b data-zh="${label}">${tr(label)}</b><span class="val"></span></div>
+    <input type="range" min="${min}" max="${max}" step="${step}">`;
+  const inp=row.querySelector('input'), val=row.querySelector('.val');
+  const refresh=()=>{ inp.value=get(); val.textContent=get()+tr(unit); };
+  inp.addEventListener('input',()=>{ set(parseFloat(inp.value)); val.textContent=get()+tr(unit); render(); });
+  refreshers.push(refresh); refresh();
+  parent.appendChild(row);
+}
+function colorCtl(parent,label,get,set){
+  const row=document.createElement('div'); row.className='color-row';
+  row.innerHTML=`<span class="cl" data-zh="${label}">${tr(label)}</span><input type="color"><input type="text" maxlength="7" spellcheck="false">`;
+  const pick=row.querySelector('input[type=color]'), hex=row.querySelector('input[type=text]');
+  const refresh=()=>{ pick.value=get(); hex.value=get(); };
+  pick.addEventListener('input',()=>{ set(pick.value); hex.value=pick.value; render(); });
+  hex.addEventListener('change',()=>{
+    let v=hex.value.trim(); if(!v.startsWith('#'))v='#'+v;
+    if(/^#[0-9a-fA-F]{6}$/.test(v)){ set(v.toLowerCase()); pick.value=v; render(); }
+    else refresh();
+  });
+  refreshers.push(refresh); refresh();
+  parent.appendChild(row);
+}
+function segCtl(parent,options,get,set){
+  const div=document.createElement('div'); div.className='seg';
+  const btns=options.map(o=>{
+    const b=document.createElement('button'); b.textContent=tr(o.label); b.dataset.zh=o.label;
+    b.addEventListener('click',()=>{ set(o.value); refresh(); render(); });
+    div.appendChild(b); return {b,o};
+  });
+  const refresh=()=>btns.forEach(({b,o})=>b.classList.toggle('on',get()===o.value));
+  refreshers.push(refresh); refresh();
+  parent.appendChild(div);
+  return refresh;
+}
+function button(parent,label,cls,onClick){
+  const b=document.createElement('button'); b.className='btn '+cls; b.textContent=tr(label); b.dataset.zh=label;
+  b.addEventListener('click',()=>onClick(b));
+  parent.appendChild(b); return b;
+}
+function subLabel(parent,txt){
+  const p=document.createElement('div'); p.className='sub-label'; p.dataset.zh=txt; p.textContent=tr(txt);
+  parent.appendChild(p);
+}
+function refreshAll(){ refreshers.forEach(f=>f()); }
+function hint(parent,zh){
+  const d=document.createElement('div'); d.className='hint'; d.dataset.zh=zh; d.innerHTML=tr(zh);
+  parent.appendChild(d);
+}
+
+/* ================= 角度圆盘（双游标：起点绿 / 终点红） =================
+   0° 在正上方（12 点方向），顺时针增大——与右侧机架坐标一致 */
+function angleDial(parent){
+  const R=78, cx=95, cy=95, hr=11;   // 盘半径、中心、手柄半径
+  const ns='http://www.w3.org/2000/svg';
+  const wrap=document.createElement('div'); wrap.className='dial-wrap';
+  wrap.innerHTML=
+    `<svg class="dial" width="190" height="190" viewBox="0 0 190 190">
+       <circle cx="${cx}" cy="${cy}" r="${R}" fill="#0d1116" stroke="#2a323d" stroke-width="2"/>
+       <g id="dTicks"></g>
+       <path id="dArc" fill="none" stroke="#45b8c8" stroke-width="6" stroke-linecap="round" opacity="0.9"/>
+       <line id="dStartLn" stroke="#57c06a" stroke-width="2"/>
+       <line id="dEndLn" stroke="#e2564f" stroke-width="2"/>
+       <circle id="dStart" r="${hr}" fill="#57c06a" stroke="#0d1116" stroke-width="2" style="cursor:grab"/>
+       <circle id="dEnd" r="${hr}" fill="#e2564f" stroke="#0d1116" stroke-width="2" style="cursor:grab"/>
+       <text id="dCenter" data-zh="扫描弧" x="${cx}" y="${cy-4}" text-anchor="middle" fill="#8b95a1" font-size="11">扫描弧</text>
+       <text id="dSweep" x="${cx}" y="${cy+13}" text-anchor="middle" fill="#45b8c8" font-size="15" font-family="Consolas,monospace"></text>
+     </svg>
+     <div class="dial-inputs">
+       <div class="dial-inp"><label class="ls" data-zh="● 起点">● 起点</label><input id="inStart" type="number" min="0" max="359" step="1"></div>
+       <div class="dial-inp"><label class="le" data-zh="● 终点">● 终点</label><input id="inEnd" type="number" min="0" max="359" step="1"></div>
+     </div>`;
+  parent.appendChild(wrap);
+  const svg=wrap.querySelector('svg');
+  const q=s=>wrap.querySelector(s);
+  // 刻度（每 30°）
+  let ticks='';
+  for(let a=0;a<360;a+=30){
+    const rad=(a-90)*Math.PI/180;
+    const x1=cx+(R-4)*Math.cos(rad), y1=cy+(R-4)*Math.sin(rad);
+    const x2=cx+R*Math.cos(rad), y2=cy+R*Math.sin(rad);
+    ticks+=`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#3a434f" stroke-width="${a%90===0?2:1}"/>`;
+  }
+  q('#dTicks').innerHTML=ticks;
+
+  const pos=a=>{ const rad=(a-90)*Math.PI/180; return [cx+R*Math.cos(rad), cy+R*Math.sin(rad)]; };
+
+  function drawDial(){
+    const [sx,sy]=pos(S.startAngle), [ex,ey]=pos(S.endAngle);
+    q('#dStart').setAttribute('cx',sx); q('#dStart').setAttribute('cy',sy);
+    q('#dEnd').setAttribute('cx',ex);   q('#dEnd').setAttribute('cy',ey);
+    q('#dStartLn').setAttribute('x1',cx); q('#dStartLn').setAttribute('y1',cy);
+    q('#dStartLn').setAttribute('x2',sx); q('#dStartLn').setAttribute('y2',sy);
+    q('#dEndLn').setAttribute('x1',cx); q('#dEndLn').setAttribute('y1',cy);
+    q('#dEndLn').setAttribute('x2',ex); q('#dEndLn').setAttribute('y2',ey);
+    // 高亮弧：从起点沿方向到终点
+    const sweep=totalSweep();
+    const large = sweep>180?1:0;
+    const sweepFlag = S.rotDir===1?1:0;   // SVG sweep-flag：1=顺时针（屏幕坐标）
+    q('#dArc').setAttribute('d',`M ${sx.toFixed(1)} ${sy.toFixed(1)} A ${R} ${R} 0 ${large} ${sweepFlag} ${ex.toFixed(1)} ${ey.toFixed(1)}`);
+    q('#dSweep').textContent=Math.round(sweep)+'°';
+    q('#inStart').value=Math.round(S.startAngle);
+    q('#inEnd').value=Math.round(S.endAngle);
+  }
+  refreshers.push(drawDial);
+
+  // 拖拽逻辑
+  let drag=null;
+  function angleFromEvent(e){
+    const rect=svg.getBoundingClientRect();
+    const px=(e.touches?e.touches[0].clientX:e.clientX)-rect.left;
+    const py=(e.touches?e.touches[0].clientY:e.clientY)-rect.top;
+    const sx=px*(190/rect.width), sy=py*(190/rect.height);
+    let a=Math.atan2(sy-cy, sx-cx)*180/Math.PI + 90;
+    a=((Math.round(a)%360)+360)%360;
+    return a;
+  }
+  function onMove(e){
+    if(!drag)return;
+    e.preventDefault();
+    const a=angleFromEvent(e);
+    if(drag==='start'){ S.startAngle=a; S.editTarget='start'; }
+    else{ S.endAngle=a; S.editTarget='end'; }
+    S.committed=false; S.playing=false; S.angle=0; S.demoIdle=false;
+    playBtnRefresh && playBtnRefresh();
+    drawDial(); render();
+  }
+  function onUp(){ drag=null; document.removeEventListener('mousemove',onMove); document.removeEventListener('mouseup',onUp); document.removeEventListener('touchmove',onMove); document.removeEventListener('touchend',onUp); }
+  function startDrag(target){ return e=>{ e.preventDefault(); drag=target; S.editTarget=target; document.addEventListener('mousemove',onMove); document.addEventListener('mouseup',onUp); document.addEventListener('touchmove',onMove,{passive:false}); document.addEventListener('touchend',onUp); onMove(e); }; }
+  q('#dStart').addEventListener('mousedown',startDrag('start'));
+  q('#dStart').addEventListener('touchstart',startDrag('start'),{passive:false});
+  q('#dEnd').addEventListener('mousedown',startDrag('end'));
+  q('#dEnd').addEventListener('touchstart',startDrag('end'),{passive:false});
+  // 点击盘面：移动离得近的那个手柄
+  svg.addEventListener('mousedown',e=>{
+    if(e.target.id==='dStart'||e.target.id==='dEnd')return;
+    const a=angleFromEvent(e);
+    const ds=Math.min(Math.abs(a-S.startAngle),360-Math.abs(a-S.startAngle));
+    const de=Math.min(Math.abs(a-S.endAngle),360-Math.abs(a-S.endAngle));
+    startDrag(ds<=de?'start':'end')(e);
+  });
+  // 输入框
+  q('#inStart').addEventListener('change',e=>{
+    let v=parseInt(e.target.value); if(isNaN(v))return; v=((v%360)+360)%360;
+    S.startAngle=v; S.editTarget='start'; S.committed=false; S.playing=false; S.angle=0; S.demoIdle=false;
+    playBtnRefresh && playBtnRefresh(); drawDial(); render();
+  });
+  q('#inEnd').addEventListener('change',e=>{
+    let v=parseInt(e.target.value); if(isNaN(v))return; v=((v%360)+360)%360;
+    S.endAngle=v; S.editTarget='end'; S.committed=false; S.playing=false; S.angle=0; S.demoIdle=false;
+    playBtnRefresh && playBtnRefresh(); drawDial(); render();
+  });
+  drawDial();
+  return drawDial;
+}
+
+/* ================= 构建面板 ================= */
+// —— 使用说明 ——
+const gH=section('使用说明',true,true);
+hint(gH,'<b>准备：</b>在「扫描过程动画」里设好起点、终点角度和旋转方向（已有默认值，可直接跳过）。<br><br><b>演示扫描：按「快捷操作」的编号依次点击</b><br>① 复位到默认姿态<br>② 显示 / 隐藏罩壳（按需）<br>③ 正常 / 透视（想看内部选透视）<br>④ 转动到起始位置，等 C 形臂停稳<br>⑤ 发射射线<br>⑥ 开始扫描<br>扫描结束后，再点一次 ⑤ 停止发射。<br><br>先就位、再出射线、最后旋转扫描，演示效果更接近真实 CBCT。<br><br>其余模块用来调整外观；点击模块标题可折叠 / 展开；「重置全部参数」回到默认。');
+
+// —— 快捷操作 ——
+const gD=section('快捷操作', true, true);
+
+// ① 复位到默认姿态
+button(gD,'① 复位到默认姿态','',()=>{
+  S.demoIdle=true; S.committed=false; S.playing=false;
+  S.angle=0; S.seek.active=false; S.editTarget='start';
+  S.carm.show=true; S.carm.mode='opaque';
+  playBtnRefresh(); demoSyncAll(); refreshAll(); dialRefresh && dialRefresh(); render();
+});
+
+// ② 罩壳显隐（快捷）
+const demoShowSeg=document.createElement('div'); demoShowSeg.className='seg';
+gD.appendChild(demoShowSeg);
+demoShowSeg.innerHTML='<button data-v="1" data-zh="② 显示罩壳">② 显示罩壳</button><button data-v="0" data-zh="② 隐藏罩壳">② 隐藏罩壳</button>';
+demoShowSeg.querySelectorAll('button').forEach(b=>{
+  b.addEventListener('click',()=>{ S.carm.show=b.dataset.v==='1'; demoSyncAll(); refreshAll(); render(); });
+});
+
+// ③ 罩壳模式（快捷）
+const demoModeSeg=document.createElement('div'); demoModeSeg.className='seg';
+gD.appendChild(demoModeSeg);
+demoModeSeg.innerHTML='<button data-v="opaque" data-zh="③ 正常(遮挡)">③ 正常(遮挡)</button><button data-v="xray" data-zh="③ 透视(半透)">③ 透视(半透)</button>';
+demoModeSeg.querySelectorAll('button').forEach(b=>{
+  b.addEventListener('click',()=>{ S.carm.mode=b.dataset.v; demoSyncAll(); refreshAll(); render(); });
+});
+
+// ④ 转到起始位置（平滑动画）
+const seekBtn=button(gD,'④ 转动到起始位置','',()=>{
+  if(S.seek.active) return;
+  // 计算当前显示角与起点的最短路径
+  let cur;
+  if(S.playing || S.committed) cur = S.startAngle + S.rotDir*S.angle;
+  else if(S.demoIdle) cur = 0;
+  else cur = (S.editTarget==='end') ? S.endAngle : S.startAngle;
+  cur = ((cur%360)+360)%360;
+  const tgt = ((S.startAngle%360)+360)%360;
+  let delta = tgt - cur;
+  if(delta>180) delta-=360; else if(delta<-180) delta+=360;
+  S.playing=false;
+  S.seek.from = cur;
+  S.seek.to = cur + delta;
+  S.seek.elapsed = 0;
+  S.seek.dur = Math.max(Math.abs(delta)/Math.max(S.speed,1), 0.15);
+  S.seek.active = true;
+  playBtnRefresh(); demoSyncAll();
+});
+
+// ⑤ 发射射线（快捷）
+const demoBeamBtn=button(gD,'⑤ 发射射线','warn',()=>{ beamBtn.click(); });
+// ⑥ 开始扫描 / 暂停（快捷）
+const demoPlayBtn=button(gD,'⑥ 开始扫描','primary',()=>{ playBtn.click(); });
+
+// 演示面板按钮的状态同步（与下方按钮双向）
+function demoSyncAll(){
+  // 显隐段
+  demoShowSeg.querySelectorAll('button').forEach(b=>b.classList.toggle('on', (b.dataset.v==='1')===S.carm.show));
+  // 模式段
+  demoModeSeg.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.v===S.carm.mode));
+  // 转到起点按钮
+  seekBtn.textContent = tr(S.seek.active ? '④ 就位中…' : '④ 转动到起始位置');
+  seekBtn.disabled = S.seek.active;
+  // 播放/射线快捷按钮同步文本 & 样式（复用主按钮结果）
+  demoPlayBtn.textContent = tr(S.playing ? '⑥ 暂停扫描' : '⑥ 开始扫描');
+  demoBeamBtn.textContent = beamBtn.textContent.replace(/^⚡\s*/,'⑤ ');
+  demoBeamBtn.classList.toggle('firing', beamBtn.classList.contains('firing'));
+}
+
+// —— 全局 / 扫描运动 ——
+const g1=section('扫描过程动画',true,true);
+segCtl(g1,[{label:'黑色背景',value:'black'},{label:'白色背景',value:'white'}],
+  ()=>S.bg,
+  v=>{
+    if(v===S.bg)return;
+    S.bg=v;
+    const auto = v==='white' ? '#111111' : '#ffffff';
+    AUTO_STROKES.forEach(({obj,key})=>obj()[key]=auto);
+    refreshAll();
+  });
+
+subLabel(g1,'CBCT 扫描参数 · 起点/终点');
+segCtl(g1,[{label:'↻ 顺时针',value:1},{label:'↺ 逆时针',value:-1}],
+  ()=>S.rotDir, v=>{
+    S.rotDir=v; S.committed=false; S.playing=false; S.angle=0; S.demoIdle=false;
+    playBtnRefresh(); dialRefresh(); render();
+  });
+const dialRefresh = angleDial(g1);
+hint(g1,'拖动圆盘上的<b style="color:#57c06a">绿色起点</b>／<b style="color:#e2564f">红色终点</b>手柄，或直接输入角度；右侧机架会实时预览到你正在设定的那个位置。0° = 探测器在正上方、射线源在正下方（即 C 形臂默认姿态），角度顺时针增大。青色高亮弧 = 实际扫描范围。');
+
+button(g1,'✓ 确定并复位到起点','',()=>{
+  S.playing=false; S.committed=true; S.angle=0; S.editTarget='start';
+  S.demoIdle=false; S.seek.active=false;
+  playBtnRefresh(); render();
+});
+
+slider(g1,'旋转速度',1,360,1,()=>S.speed,v=>S.speed=v,' °/s');
+
+const playBtn=button(g1,'▶ 开始扫描','primary',b=>{
+  if(!S.playing){
+    // 未确定就直接播放：自动先复位到起点
+    if(S.angle>=totalSweep()||!S.committed){ S.angle=0; }
+    S.committed=true;
+  }
+  S.playing=!S.playing;
+  playBtnRefresh();
+  render();
+});
+function playBtnRefresh(){
+  playBtn.textContent=tr(S.playing?'⏸ 暂停扫描':'▶ 开始扫描');
+  if(typeof demoSyncAll==='function') demoSyncAll();
+}
+button(g1,'⟲ 回到起始位置','',()=>{ S.playing=false; S.committed=true; S.demoIdle=false; S.seek.active=false; S.angle=0; S.editTarget='start'; playBtnRefresh(); render(); });
+segCtl(g1,[{label:'播放一次',value:false},{label:'循环播放',value:true}],
+  ()=>S.loopPlay, v=>S.loopPlay=v);
+hint(g1,'「播放一次」到终点即停；「循环播放」到终点后自动回起点重复。');
+
+subLabel(g1,'射线束发射');
+segCtl(g1,[{label:'开关式',value:'toggle'},{label:'脉冲(单次)',value:'pulse'},{label:'自动脉冲',value:'auto'}],
+  ()=>S.beamMode,
+  v=>{
+    if(v===S.beamMode)return;
+    S.beamMode=v;
+    stopAuto(); S.beamOn=false;
+    render(); beamBtnRefresh();
+  });
+
+/* —— 自动脉冲引擎 —— */
+let pulseTimer=null;
+let autoTimer=null;
+let autoRemaining=0;
+let autoRunning=false;
+function firePulse(){
+  S.beamOn=true; render();
+  clearTimeout(pulseTimer);
+  const period=1000/S.pulse.rate;
+  const dur=Math.min(S.pulse.dur, period*0.85);
+  pulseTimer=setTimeout(()=>{ S.beamOn=false; render(); },dur);
+}
+function autoTick(){
+  if(!S.pulse.infinite){
+    if(autoRemaining<=0){ stopAuto(); beamBtnRefresh(); return; }
+    autoRemaining--;
+  }
+  firePulse();
+  autoTimer=setTimeout(autoTick, 1000/S.pulse.rate);
+}
+function startAuto(){
+  stopAuto();
+  autoRunning=true;
+  autoRemaining=S.pulse.count;
+  autoTick();
+}
+function stopAuto(){
+  autoRunning=false;
+  clearTimeout(autoTimer); autoTimer=null;
+}
+
+const beamBtn=button(g1,'⚡ 发射射线','warn',()=>{
+  if(S.beamMode==='toggle'){
+    S.beamOn=!S.beamOn;
+    render(); beamBtnRefresh();
+  }else if(S.beamMode==='pulse'){
+    firePulse(); beamBtnRefresh();
+    setTimeout(beamBtnRefresh,S.pulse.dur+60);
+  }else{
+    if(autoRunning){ stopAuto(); S.beamOn=false; render(); }
+    else startAuto();
+    beamBtnRefresh();
+  }
+});
+function beamBtnRefresh(){
+  beamBtn.classList.toggle('firing', S.beamMode==='auto'?autoRunning:S.beamOn);
+  if(S.beamMode==='toggle')      beamBtn.textContent=tr(S.beamOn?'⚡ 停止发射':'⚡ 发射射线（持续）');
+  else if(S.beamMode==='pulse')  beamBtn.textContent=tr('⚡ 发射脉冲（单次）');
+  else beamBtn.textContent=tr(autoRunning?'⏹ 停止自动脉冲':'▶ 启动自动脉冲');
+  if(typeof demoSyncAll==='function') demoSyncAll();
+}
+beamBtnRefresh();
+
+subLabel(g1,'自动脉冲参数');
+slider(g1,'发射频率',0.5,20,0.5,()=>S.pulse.rate,v=>{
+  S.pulse.rate=v;
+  if(autoRunning){ clearTimeout(autoTimer); autoTimer=setTimeout(autoTick,1000/S.pulse.rate); }
+},' 次/s');
+slider(g1,'单次脉冲时长',30,500,10,()=>S.pulse.dur,v=>S.pulse.dur=v,' ms');
+segCtl(g1,[{label:'无限循环',value:true},{label:'固定次数',value:false}],
+  ()=>S.pulse.infinite, v=>S.pulse.infinite=v);
+slider(g1,'固定发射次数',1,100,1,()=>S.pulse.count,v=>S.pulse.count=v,' 次');
+hint(g1,'自动脉冲与扫描运动相互独立：可静止频闪，也可边旋转边脉冲曝光。');
+
+// —— C 形臂罩壳 ——
+const gC=section('C 形臂罩壳',false);
+segCtl(gC,[{label:'显示罩壳',value:true},{label:'隐藏罩壳',value:false}],
+  ()=>S.carm.show, v=>S.carm.show=v);
+segCtl(gC,[{label:'正常模式(遮挡)',value:'opaque'},{label:'透视模式(半透)',value:'xray'}],
+  ()=>S.carm.mode, v=>S.carm.mode=v);
+slider(gC,'透视模式透明度',0.05,1,0.01,()=>S.carm.opacity,v=>S.carm.opacity=v);
+slider(gC,'正常模式透明度',0.05,1,0.01,()=>S.carm.opaqueOpacity,v=>S.carm.opaqueOpacity=v);
+hint(gC,'罩壳始终画在射线源、探测器、射线束之上。<b>正常模式</b>用不透明遮挡（默认 100% 遮住内部元件）；<b>透视模式</b>用半透明模拟隔壳看透。两种模式的透明度独立记忆，切换互不覆盖。');
+
+subLabel(gC,'统一填充与描边（作用于全部 C 臂元素）');
+colorCtl(gC,'统一填充色',()=>S.carm.fill,v=>S.carm.fill=v);
+segCtl(gC,[{label:'显示描边',value:true},{label:'隐藏描边',value:false}],
+  ()=>S.carm.strokeOn, v=>S.carm.strokeOn=v);
+colorCtl(gC,'统一描边色',()=>S.carm.stroke,v=>S.carm.stroke=v);
+slider(gC,'统一描边宽度',0.5,10,0.5,()=>S.carm.strokeW,v=>S.carm.strokeW=v);
+
+subLabel(gC,'元素一 · C 环弧');
+slider(gC,'圆弧半径（中心线）',220,420,1,()=>S.carm.arc.radius,v=>S.carm.arc.radius=v);
+slider(gC,'圆弧粗细',16,160,1,()=>S.carm.arc.thick,v=>S.carm.arc.thick=v);
+slider(gC,'弧长（角度跨度）',60,320,1,()=>S.carm.arc.span,v=>S.carm.arc.span=v,'°');
+slider(gC,'朝向偏移',-90,90,1,()=>S.carm.arc.offset,v=>S.carm.arc.offset=v,'°');
+slider(gC,'端部圆角（四角同步）',0,80,1,()=>S.carm.arc.corner,v=>S.carm.arc.corner=v);
+hint(gC,'偏移 0° = 弧心在正右方、开口正朝左。端部圆角作用于环段两端的四个角、同步变化，实际生效值自动钳制在粗细一半以内。');
+
+subLabel(gC,'元素二 · 上外框（探测器外侧）');
+slider(gC,'宽度',100,560,2,()=>S.carm.topOuter.w,v=>S.carm.topOuter.w=v);
+slider(gC,'高度',20,260,1,()=>S.carm.topOuter.h,v=>S.carm.topOuter.h=v);
+slider(gC,'圆角',0,130,1,()=>S.carm.topOuter.rx,v=>S.carm.topOuter.rx=v);
+slider(gC,'水平位置 X',-220,180,1,()=>S.carm.topOuter.dx,v=>S.carm.topOuter.dx=v);
+slider(gC,'垂直位置 Y',-420,-140,1,()=>S.carm.topOuter.dy,v=>S.carm.topOuter.dy=v);
+
+subLabel(gC,'元素三 · 上矩形（嵌探测器）');
+slider(gC,'宽度',100,560,2,()=>S.carm.top.w,v=>S.carm.top.w=v);
+slider(gC,'高度',30,260,1,()=>S.carm.top.h,v=>S.carm.top.h=v);
+slider(gC,'圆角',0,120,1,()=>S.carm.top.rx,v=>S.carm.top.rx=v);
+slider(gC,'水平位置 X',-220,180,1,()=>S.carm.top.dx,v=>S.carm.top.dx=v);
+slider(gC,'垂直位置 Y',-420,-140,1,()=>S.carm.top.dy,v=>S.carm.top.dy=v);
+
+subLabel(gC,'元素四 · 下矩形（嵌射线源）');
+slider(gC,'宽度',100,560,2,()=>S.carm.bot.w,v=>S.carm.bot.w=v);
+slider(gC,'高度',30,300,1,()=>S.carm.bot.h,v=>S.carm.bot.h=v);
+slider(gC,'圆角',0,150,1,()=>S.carm.bot.rx,v=>S.carm.bot.rx=v);
+slider(gC,'水平位置 X',-220,180,1,()=>S.carm.bot.dx,v=>S.carm.bot.dx=v);
+slider(gC,'垂直位置 Y',150,440,1,()=>S.carm.bot.dy,v=>S.carm.bot.dy=v);
+
+// —— 射线束 ——
+const g2=section('射线束与射线源',false);
+subLabel(g2,'锥形射线束');
+colorCtl(g2,'射线束颜色',()=>S.beam.color,v=>S.beam.color=v);
+slider(g2,'透明度',0.05,1,0.01,()=>S.beam.opacity,v=>S.beam.opacity=v);
+
+// —— 射线源 ——
+const g3=g2;
+subLabel(g3,'射线源');
+slider(g3,'图标大小',20,90,1,()=>S.source.size,v=>S.source.size=v);
+slider(g3,'径向位置（距圆心）',180,380,1,()=>S.source.radius,v=>S.source.radius=v);
+slider(g3,'描边宽度',0,6,0.5,()=>S.source.strokeW,v=>S.source.strokeW=v);
+colorCtl(g3,'填充颜色',()=>S.source.fill,v=>S.source.fill=v);
+colorCtl(g3,'描边颜色',()=>S.source.stroke,v=>S.source.stroke=v);
+
+// —— 平板探测器 ——
+const g4=section('平板探测器',false);
+slider(g4,'距圆心距离',120,400,1,()=>S.det.radius,v=>S.det.radius=v);
+slider(g4,'平板长度',100,560,2,()=>S.det.width,v=>S.det.width=v);
+slider(g4,'平板厚度',6,60,1,()=>S.det.thick,v=>S.det.thick=v);
+slider(g4,'横向偏移（沿板滑动）',-120,120,1,()=>S.det.offset,v=>S.det.offset=v);
+colorCtl(g4,'探测器颜色',()=>S.det.color,v=>S.det.color=v);
+
+// —— 被扫描物体 ——
+const g6=section('被扫描物体',false);
+segCtl(g6,[{label:'显示',value:true},{label:'隐藏',value:false}],
+  ()=>S.body.show, v=>S.body.show=v);
+segCtl(g6,[{label:'人体横断面',value:'cross'},{label:'模拟人体',value:'sim'}],
+  ()=>S.body.kind, v=>S.body.kind=v);
+subLabel(g6,'横断面参数');
+slider(g6,'缩放',0.3,1.6,0.01,()=>S.body.cross.scale,v=>S.body.cross.scale=v,'×');
+slider(g6,'水平位置 X',-160,160,1,()=>S.body.cross.x,v=>S.body.cross.x=v);
+slider(g6,'垂直位置 Y',-160,160,1,()=>S.body.cross.y,v=>S.body.cross.y=v);
+subLabel(g6,'模拟人体 · 整体（头+身体联动）');
+slider(g6,'整体缩放',0.3,1.8,0.01,()=>S.body.sim.scale,v=>S.body.sim.scale=v,'×');
+slider(g6,'整体位置 X',-180,180,1,()=>S.body.sim.x,v=>S.body.sim.x=v);
+slider(g6,'整体位置 Y',-180,180,1,()=>S.body.sim.y,v=>S.body.sim.y=v);
+slider(g6,'描边宽度',0,8,0.5,()=>S.body.sim.strokeW,v=>S.body.sim.strokeW=v);
+subLabel(g6,'模拟人体 · 头（圆形）');
+slider(g6,'头部半径',20,150,1,()=>S.body.sim.headR,v=>S.body.sim.headR=v);
+slider(g6,'头部偏移 X',-160,160,1,()=>S.body.sim.headDX,v=>S.body.sim.headDX=v);
+slider(g6,'头部偏移 Y',-160,160,1,()=>S.body.sim.headDY,v=>S.body.sim.headDY=v);
+colorCtl(g6,'头部填充色',()=>S.body.sim.headFill,v=>S.body.sim.headFill=v);
+colorCtl(g6,'头部描边色',()=>S.body.sim.headStroke,v=>S.body.sim.headStroke=v);
+subLabel(g6,'模拟人体 · 身体（椭圆）');
+slider(g6,'身体横轴半径',60,240,1,()=>S.body.sim.torsoRX,v=>S.body.sim.torsoRX=v);
+slider(g6,'身体纵轴半径',30,180,1,()=>S.body.sim.torsoRY,v=>S.body.sim.torsoRY=v);
+slider(g6,'身体偏移 X',-160,160,1,()=>S.body.sim.torsoDX,v=>S.body.sim.torsoDX=v);
+slider(g6,'身体偏移 Y',-160,160,1,()=>S.body.sim.torsoDY,v=>S.body.sim.torsoDY=v);
+colorCtl(g6,'身体填充色',()=>S.body.sim.torsoFill,v=>S.body.sim.torsoFill=v);
+colorCtl(g6,'身体描边色',()=>S.body.sim.torsoStroke,v=>S.body.sim.torsoStroke=v);
+subLabel(g6,'模拟人体 · 鼻子（圆角三角形）');
+slider(g6,'鼻子大小（等比）',0.3,3,0.05,()=>S.body.sim.nose.size,v=>S.body.sim.nose.size=v,'×');
+slider(g6,'鼻子偏移 X',-160,160,1,()=>S.body.sim.nose.dx,v=>S.body.sim.nose.dx=v);
+slider(g6,'鼻子偏移 Y',-220,100,1,()=>S.body.sim.nose.dy,v=>S.body.sim.nose.dy=v);
+colorCtl(g6,'鼻子填充色',()=>S.body.sim.nose.fill,v=>S.body.sim.nose.fill=v);
+colorCtl(g6,'鼻子描边色',()=>S.body.sim.nose.stroke,v=>S.body.sim.nose.stroke=v);
+subLabel(g6,'模拟人体 · 耳朵（左右一体对称）');
+slider(g6,'耳朵大小（半径）',5,50,0.5,()=>S.body.sim.ear.r,v=>S.body.sim.ear.r=v);
+slider(g6,'两耳间距',40,360,2,()=>S.body.sim.ear.dist,v=>S.body.sim.ear.dist=v);
+slider(g6,'耳朵垂直位置 Y',-160,160,1,()=>S.body.sim.ear.dy,v=>S.body.sim.ear.dy=v);
+colorCtl(g6,'耳朵填充色',()=>S.body.sim.ear.fill,v=>S.body.sim.ear.fill=v);
+colorCtl(g6,'耳朵描边色',()=>S.body.sim.ear.stroke,v=>S.body.sim.ear.stroke=v);
+
+// —— 重置 ——
+const g8=section('其他',false);
+button(g8,'↺ 重置全部参数','',()=>location.reload());
+
+/* ================= 启动 ================= */
+[seekBtn,demoPlayBtn,demoBeamBtn,playBtn,beamBtn].forEach(b=>{ delete b.dataset.zh; });
+function applyLang(l){
+  LANG=l;
+  $('langZH').classList.toggle('on',l==='zh');
+  $('langEN').classList.toggle('on',l==='en');
+  document.querySelectorAll('[data-zh]').forEach(n=>{
+    if(n instanceof SVGElement) n.textContent=tr(n.dataset.zh); else n.innerHTML=tr(n.dataset.zh);
+  });
+  refreshAll(); playBtnRefresh(); beamBtnRefresh(); demoSyncAll(); render();
+}
+$('langZH').addEventListener('click',()=>applyLang('zh'));
+$('langEN').addEventListener('click',()=>applyLang('en'));
+
+buildBody();
+applyLang(LANG);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

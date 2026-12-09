@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>弧形探测器 · 顶面网格</title>
+<style>
+  :root{
+    --panel:#eaf2fd; --panel2:#dbe9fb; --line:#a9c8ef; --ink:#0f2a4a;
+    --sub:#4f6f95; --accent:#2563eb; --accent-ink:#ffffff;
+  }
+  html,body{margin:0;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;color:#333;}
+  #stage{width:100%;height:100vh;}
+  #c{display:block;width:100%;height:100%;}
+  #panel{position:fixed;top:24px;left:24px;width:270px;max-height:92vh;overflow-y:auto;padding:16px 16px 30px;z-index:10;
+         border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);}
+  .titlebar{display:flex;align-items:center;gap:8px;margin:2px 0 2px;}
+  #panel h3{margin:0;font-size:15px;font-weight:700;color:var(--ink);flex:1;min-width:0;}
+  .langsw{display:flex;background:#ffffff;border:1px solid var(--line);border-radius:7px;overflow:hidden;flex:none;}
+  .langsw button{border:none;border-radius:0;background:none;flex:none;padding:4px 8px;font-size:11px;color:var(--ink);cursor:pointer;}
+  .langsw button.on{background:var(--accent);color:var(--accent-ink);font-weight:700;}
+  #panel .hint{font-size:11px;color:var(--sub);margin:0 0 14px;line-height:1.5;}
+  .sec{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px;background:var(--panel2);}
+  .sec > .st{font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:var(--accent);
+    font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none;}
+  .sec > .st .chev{margin-left:auto;font-size:10px;color:var(--sub);transition:transform .15s;flex:none;}
+  .sec.collapsed > .st{margin-bottom:0;}
+  .sec.collapsed > .st .chev{transform:rotate(-90deg);}
+  .sec > .body{overflow:hidden;}
+  .sec.collapsed > .body{display:none;}
+  .sec.no-fold > .st{cursor:default;}
+  .sec.no-fold > .st .chev{display:none;}
+  .subsec{padding-top:12px;margin-top:12px;border-top:1px dashed var(--line);}
+  .subsec:first-of-type{padding-top:0;margin-top:0;border-top:none;}
+  .subsec > .sub-title{font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:var(--accent);
+    font-weight:700;margin-bottom:9px;}
+  .row{display:flex;align-items:center;gap:8px;margin:9px 0;}
+  .row:first-child{margin-top:0;}
+  .row:last-child{margin-bottom:0;}
+  .row label{width:84px;flex:none;font-size:12px;color:var(--sub);line-height:1.3;}
+  .row input[type=range]{flex:1;accent-color:var(--accent);}
+  .row .val{width:40px;text-align:right;font-variant-numeric:tabular-nums;font:11px ui-monospace,monospace;color:var(--ink);}
+  .row input[type=color]{width:36px;height:26px;border:1px solid var(--line);border-radius:6px;background:none;cursor:pointer;}
+  .row input[type=text], .row select{flex:1;background:#ffffff;border:1px solid var(--line);color:var(--ink);
+    border-radius:7px;padding:6px 8px;font-size:12px;}
+  .seg{display:flex;gap:6px;flex:1;}
+  .seg button{flex:1;padding:6px 0;font-size:12px;border:1px solid var(--line);border-radius:7px;
+              background:#ffffff;color:var(--ink);cursor:pointer;transition:.12s;}
+  .seg button:hover{border-color:var(--accent);color:var(--accent);}
+  .seg button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700;}
+  .btns{display:flex;gap:8px;flex:1;}
+  .btns button{flex:1;padding:8px 0;font-size:12px;border:1px solid var(--line);border-radius:8px;
+              background:#ffffff;color:var(--ink);cursor:pointer;transition:.12s;}
+  .btns button:hover{border-color:var(--accent);color:var(--accent);}
+  .btns button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700;}
+  .txt{position:fixed;transform:translate(-50%,-50%);z-index:20;cursor:move;
+       user-select:none;font-weight:400;font-family:system-ui,Arial,sans-serif;
+       max-width:300px;line-height:1.35;text-align:center;}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c"></canvas></div>
+<div id="txtLayer0" class="txt" style="left:64%;top:7%;color:#222;font-size:32px;">X-ray Source</div>
+<div id="txtLayer1" class="txt" style="left:75%;top:77%;color:#222;font-size:32px;">CT Detector</div>
+
+<div id="panel">
+  <div class="titlebar">
+    <h3 data-i18n="title">参数调节</h3>
+    <div class="langsw">
+      <button id="langZH">中文</button>
+      <button id="langEN" class="on">EN</button>
+    </div>
+  </div>
+  <p class="hint" data-i18n="tag">弧形探测器 · 顶面网格体现排数</p>
+
+  <!-- 使用说明 -->
+  <div class="sec">
+    <div class="st"><span data-i18n="helpTitle">使用说明</span></div>
+    <div class="hint" style="margin:0" data-i18n="helpBody">1. 在「外形与网格调整」里可调整探测器厚度/宽度、网格密度与颜色、背景黑白。<br>2. 在「射线束」里可调整射线颜色、透明度，以及是否命中染色、是否显示射线。<br>3. 在「播放」里选择单次或循环模式，点击「▶ 播放」查看射线发射动画，点「↺ 初始」复位。<br>4. 在「文本管理」里可选择画面上的文字，修改内容、字号、颜色、粗细、对齐或显隐，也可直接在画面上拖动文字位置。<br>5. 点击各模块标题可以折叠/展开该模块。</div>
+  </div>
+
+  <!-- 外形与网格调整（合并折叠） -->
+  <div class="sec collapsed">
+    <div class="st"><span data-i18n="adjustTitle">外形与网格调整</span></div>
+
+    <div class="subsec">
+      <div class="sub-title" data-i18n="shapeTitle">外形</div>
+      <div class="row"><label data-i18n="thkLabel">厚度</label>
+        <input id="thk" type="range" min="0.06" max="0.60" step="0.01" value="0.22"><span class="val" id="thkV"></span></div>
+      <div class="row"><label data-i18n="widLabel">宽度</label>
+        <input id="wid" type="range" min="0.1" max="3.6" step="0.05" value="2.4"><span class="val" id="widV"></span></div>
+      <div class="row"><label data-i18n="topcLabel">探测器上端颜色</label>
+        <input id="topc" type="color" value="#33333a"><span class="val"></span></div>
+    </div>
+
+    <div class="subsec">
+      <div class="sub-title" data-i18n="gridTitle">网格</div>
+      <div class="row"><label data-i18n="guLabel">沿弧格数</label>
+        <input id="gu" type="range" min="1" max="40" step="1" value="16"><span class="val" id="guV"></span></div>
+      <div class="row"><label data-i18n="gvLabel">跨弧格数</label>
+        <input id="gv" type="range" min="1" max="12" step="1" value="4"><span class="val" id="gvV"></span></div>
+      <div class="row"><label data-i18n="gcLabel">网格线颜色</label>
+        <input id="gc" type="color" value="#8bc76e"><span class="val"></span></div>
+      <div class="row"><label data-i18n="gridShowLabel">网格显示</label>
+        <div class="seg"><button id="gOn" class="on" data-i18n="showBtn">显示</button><button id="gOff" data-i18n="hideBtn">隐藏</button></div></div>
+      <div class="row"><label data-i18n="rowcLabel">第一排颜色</label>
+        <input id="rowc" type="color" value="#ff5a3c"><span class="val"></span></div>
+      <div class="row"><label data-i18n="rowShowLabel">第一排显示</label>
+        <div class="seg"><button id="rOn" data-i18n="showBtn">显示</button><button id="rOff" class="on" data-i18n="hideBtn">隐藏</button></div></div>
+    </div>
+
+    <div class="subsec">
+      <div class="sub-title" data-i18n="bgTitle">背景</div>
+      <div class="row"><label data-i18n="bgLabel">背景</label>
+        <div class="seg"><button id="bgW" class="on" data-i18n="bgWhite">白</button><button id="bgB" data-i18n="bgBlack">黑</button></div></div>
+    </div>
+  </div>
+
+  <!-- 射线束 -->
+  <div class="sec collapsed">
+    <div class="st"><span data-i18n="beamTitle">射线束</span></div>
+    <div class="row"><label data-i18n="beamcLabel">射线束颜色</label>
+      <input id="beamc" type="color" value="#d7e87a"><span class="val"></span></div>
+    <div class="row"><label data-i18n="beamOpLabel">束透明度</label>
+      <input id="beamOp" type="range" min="0.05" max="0.6" step="0.01" value="0.26"><span class="val" id="beamOpV"></span></div>
+    <div class="row"><label data-i18n="dyeLabel">命中染色</label>
+      <div class="seg"><button id="dyeOff" class="on" data-i18n="dyeOffBtn">不染</button><button id="dyeOn" data-i18n="dyeOnBtn">染色</button></div></div>
+    <div class="row"><label data-i18n="beamShowLabel">射线显示</label>
+      <div class="seg"><button id="beamShow" class="on" data-i18n="showBtn">显示</button><button id="beamHide" data-i18n="hideBtn">隐藏</button></div></div>
+  </div>
+
+  <!-- 播放（常驻，不折叠） -->
+  <div class="sec no-fold">
+    <div class="st"><span data-i18n="playTitle">播放</span></div>
+    <div class="row"><label data-i18n="playModeLabel">播放模式</label>
+      <div class="seg"><button id="modeOnce" class="on" data-i18n="onceBtn">单次</button><button id="modeLoop" data-i18n="loopBtn">循环</button></div></div>
+    <div class="row">
+      <div class="btns">
+        <button id="play" class="primary" data-i18n="playBtn">▶ 播放</button>
+        <button id="reset" data-i18n="resetBtn">↺ 初始</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 文本管理 -->
+  <div class="sec collapsed">
+    <div class="st"><span data-i18n="textTitle">文本管理</span></div>
+    <div class="row"><label data-i18n="tSelLabel">选择文本</label>
+      <select id="tSel">
+        <option value="0">X-ray Source</option>
+        <option value="1">CT Detector</option>
+      </select></div>
+    <div class="row"><label data-i18n="tTextLabel">内容</label>
+      <input id="tText" type="text"></div>
+    <div class="row"><label data-i18n="tSizeLabel">字号</label>
+      <input id="tSize" type="range" min="12" max="64" step="1" value="26"><span class="val" id="tSizeV"></span></div>
+    <div class="row"><label data-i18n="colorLabel">颜色</label>
+      <input id="tColor" type="color" value="#222222"><span class="val"></span></div>
+    <div class="row"><label data-i18n="boldLabel">加粗</label>
+      <div class="seg"><button id="tBoldOff" class="on" data-i18n="normalBtn">正常</button><button id="tBoldOn" data-i18n="boldBtn">加粗</button></div></div>
+    <div class="row"><label data-i18n="tWidthLabel">框宽</label>
+      <input id="tWidth" type="range" min="120" max="560" step="10" value="300"><span class="val" id="tWidthV"></span></div>
+    <div class="row"><label data-i18n="alignLabel">对齐</label>
+      <div class="seg"><button id="alL" data-i18n="alLBtn">左</button><button id="alC" class="on" data-i18n="alCBtn">中</button><button id="alR" data-i18n="alRBtn">右</button></div></div>
+    <div class="row"><label data-i18n="tShowLabel">显示</label>
+      <div class="seg"><button id="tShow" class="on" data-i18n="showBtn">显示</button><button id="tHide" data-i18n="hideBtn">隐藏</button></div></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xffffff);
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+camera.position.set(5.2, 1.4, 8.4);
+camera.lookAt(0, -0.15, 0);
+
+const amb = new THREE.AmbientLight(0xffffff, 0.8); scene.add(amb);
+let darkBG = false;
+const dl = new THREE.DirectionalLight(0xffffff, 0.8);  dl.position.set(4,6,6);  scene.add(dl);
+const dl2= new THREE.DirectionalLight(0xffffff, 0.35); dl2.position.set(-5,2,3); scene.add(dl2);
+
+// ---- 固定几何参数(与fan beam一致) ----
+const S   = new THREE.Vector3(0, 2.5, 0);
+const RC  = 4.6;
+const PHI = THREE.MathUtils.degToRad(26);
+const N   = 48;
+
+let topColor  = new THREE.Color(0x33333a);   // 顶面颜色(可调)
+let gridColor = new THREE.Color(0x8bc76e);   // 网格线颜色(可调)
+
+function dir(phi){ return new THREE.Vector3(Math.sin(phi), -Math.cos(phi), 0); }
+function phiAt(i){ return -PHI + (2*PHI)*i/N; }
+
+// ---- 材质 ----
+const topMat = new THREE.MeshBasicMaterial({color:topColor.clone(), side:THREE.DoubleSide}); // 顶面纯色可调
+const bodyMat= new THREE.MeshStandardMaterial({color:new THREE.Color(0x3f3f47),roughness:0.7,
+                metalness:0.1, flatShading:true, side:THREE.DoubleSide});  // 侧面明暗
+const gridMat= new THREE.LineBasicMaterial({color:gridColor.clone()});
+let rowColor = new THREE.Color(0xff5a3c);    // 第一排高亮颜色(可调)
+const rowMat = new THREE.MeshBasicMaterial({color:rowColor.clone(), side:THREE.DoubleSide});
+let beamColor = new THREE.Color(0xd7e87a);   // 射线束颜色(可调)
+const beamMat = new THREE.MeshBasicMaterial({color:beamColor.clone(),transparent:true,
+                opacity:0.24, side:THREE.DoubleSide, depthWrite:false});
+const edgeMat = new THREE.LineBasicMaterial({color:beamColor.clone(),transparent:true,opacity:0.4});
+
+const topMesh  = new THREE.Mesh(new THREE.BufferGeometry(), topMat);  scene.add(topMesh);
+const bodyMesh = new THREE.Mesh(new THREE.BufferGeometry(), bodyMat); scene.add(bodyMesh);
+const gridMesh = new THREE.LineSegments(new THREE.BufferGeometry(), gridMat); scene.add(gridMesh);
+const rowMesh  = new THREE.Mesh(new THREE.BufferGeometry(), rowMat); scene.add(rowMesh);
+const beamMesh = new THREE.Mesh(new THREE.BufferGeometry(), beamMat); beamMesh.position.copy(S); scene.add(beamMesh);
+const edgeMesh = new THREE.LineSegments(new THREE.BufferGeometry(), edgeMat); beamMesh.add(edgeMesh);
+
+// 射线源图标(复用原逻辑)
+const src=new THREE.Group();
+const tube=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.28,0.9,24),
+           new THREE.MeshStandardMaterial({color:0x9aa3a8,roughness:0.5,metalness:0.3}));
+tube.rotation.z=Math.PI/2; src.add(tube);
+const nozzle=new THREE.Mesh(new THREE.CylinderGeometry(0.10,0.16,0.28,20),
+             new THREE.MeshStandardMaterial({color:0x6f787d,roughness:0.5,metalness:0.3}));
+nozzle.position.y=-0.28; src.add(nozzle);
+src.position.copy(S).add(new THREE.Vector3(0,0.18,0)); scene.add(src);
+
+// 顶面某点(沿弧u∈[0,1], 跨弧v∈[0,1]),严格落在顶面上;lift沿法线朝源方向抬高一丁点
+function topPoint(u, v, lift){
+  const phi = -PHI + 2*PHI*u;
+  const d = dir(phi);
+  const R = (topPoint.Rtop||RC) - (lift||0);   // 顶面半径,朝源方向(半径略减)抬高
+  const P = S.clone().addScaledVector(d, R);
+  const W = topPoint.W;
+  P.z = -W/2 + W*v;
+  return P;
+}
+
+function rebuild(THK, W){
+  topPoint.W = W;
+  const Rtop = RC - THK/2, Rbot = RC + THK/2;
+  topPoint.Rtop = Rtop;
+  const zf = new THREE.Vector3(0,0,-W/2), zb = new THREE.Vector3(0,0,W/2);
+  const cs = [];
+  for(let i=0;i<=N;i++){
+    const d = dir(phiAt(i));
+    const Pt = S.clone().addScaledVector(d,Rtop);
+    const Pb = S.clone().addScaledVector(d,Rbot);
+    cs.push({ TF:Pt.clone().add(zf), TB:Pt.clone().add(zb),
+              BF:Pb.clone().add(zf), BB:Pb.clone().add(zb) });
+  }
+  // 顶面
+  const tp=[]; const pushT=p=>tp.push(p.x,p.y,p.z);
+  const quadT=(a,b,c,e)=>{pushT(a);pushT(b);pushT(c);pushT(a);pushT(c);pushT(e);};
+  for(let i=0;i<N;i++){ const a=cs[i],b=cs[i+1]; quadT(a.TF,a.TB,b.TB,b.TF); }
+  const gTop=new THREE.BufferGeometry();
+  gTop.setAttribute('position',new THREE.Float32BufferAttribute(tp,3)); gTop.computeVertexNormals();
+  topMesh.geometry.dispose(); topMesh.geometry=gTop;
+  // 侧面(底/前/后/两端)
+  const bp=[]; const pushB=p=>bp.push(p.x,p.y,p.z);
+  const quadB=(a,b,c,e)=>{pushB(a);pushB(b);pushB(c);pushB(a);pushB(c);pushB(e);};
+  for(let i=0;i<N;i++){ const a=cs[i],b=cs[i+1];
+    quadB(a.BF,b.BF,b.BB,a.BB);
+    quadB(a.TF,b.TF,b.BF,a.BF);
+    quadB(a.TB,a.BB,b.BB,b.TB);
+  }
+  quadB(cs[0].TF,cs[0].BF,cs[0].BB,cs[0].TB);
+  quadB(cs[N].TF,cs[N].TB,cs[N].BB,cs[N].BF);
+  const gBody=new THREE.BufferGeometry();
+  gBody.setAttribute('position',new THREE.Float32BufferAttribute(bp,3)); gBody.computeVertexNormals();
+  bodyMesh.geometry.dispose(); bodyMesh.geometry=gBody;
+
+  // 扇形束(局部坐标,apex=原点),四棱连顶面四顶点,随厚度/宽度同步
+  const mp=[]; const pushM=p=>mp.push(p.x-S.x,p.y-S.y,p.z-S.z);
+  const triM=(a,b,c)=>{pushM(a);pushM(b);pushM(c);};
+  const apex=S;
+  for(let i=0;i<N;i++){ const a=cs[i],b=cs[i+1];
+    triM(apex,a.TF,b.TF);
+    triM(apex,b.TB,a.TB);
+  }
+  triM(apex,cs[0].TB,cs[0].TF);
+  triM(apex,cs[N].TF,cs[N].TB);
+  const gBeam=new THREE.BufferGeometry();
+  gBeam.setAttribute('position',new THREE.Float32BufferAttribute(mp,3)); gBeam.computeVertexNormals();
+  beamMesh.geometry.dispose(); beamMesh.geometry=gBeam;
+  // 四条棱边
+  const corners=[cs[0].TF,cs[0].TB,cs[N].TF,cs[N].TB];
+  const ep=[]; corners.forEach(c=>{ep.push(0,0,0); ep.push(c.x-S.x,c.y-S.y,c.z-S.z);});
+  const gE=new THREE.BufferGeometry(); gE.setAttribute('position',new THREE.Float32BufferAttribute(ep,3));
+  edgeMesh.geometry.dispose(); edgeMesh.geometry=gE;
+
+  rebuildGrid();
+}
+
+// ---- 顶面网格(仅顶面) ----
+let GU=16, GV=4;
+function rebuildGrid(){
+  const lift = 0.006;                 // 抬高量,贴在顶面上方
+  const SAMP = 60;                    // 沿弧线采样(保证跟随弧面)
+  const seg=[]; const push=(p)=>seg.push(p.x,p.y,p.z);
+  // 沿弧方向的线(跨弧固定v,沿u走)——共GV+1条
+  for(let j=0;j<=GV;j++){
+    const v=j/GV;
+    for(let k=0;k<SAMP;k++){
+      const u0=k/SAMP, u1=(k+1)/SAMP;
+      push(topPoint(u0,v,lift)); push(topPoint(u1,v,lift));
+    }
+  }
+  // 跨弧方向的线(沿u固定,跨v走)——共GU+1条
+  for(let i=0;i<=GU;i++){
+    const u=i/GU;
+    push(topPoint(u,0,lift)); push(topPoint(u,1,lift));
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(seg,3));
+  gridMesh.geometry.dispose(); gridMesh.geometry=g;
+  rebuildRow();
+}
+
+// ---- 第一排高亮(跨弧方向第一格那一整条,横跨整条弧) ----
+function rebuildRow(){
+  const lift = 0.004;                 // 略低于网格线,使网格仍显示在其上
+  const v0 = 0, v1 = 1/GV;            // 第一排:v从0到第一格
+  const SAMP = 60;
+  const pos=[]; const push=p=>pos.push(p.x,p.y,p.z);
+  const quad=(a,b,c,d)=>{push(a);push(b);push(c);push(a);push(c);push(d);};
+  for(let k=0;k<SAMP;k++){
+    const u0=k/SAMP, u1=(k+1)/SAMP;
+    quad(topPoint(u0,v0,lift), topPoint(u0,v1,lift),
+         topPoint(u1,v1,lift), topPoint(u1,v0,lift));
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.computeVertexNormals();
+  rowMesh.geometry.dispose(); rowMesh.geometry=g;
+}
+
+// ---- UI ----
+const thk=document.getElementById('thk'), wid=document.getElementById('wid');
+const thkV=document.getElementById('thkV'), widV=document.getElementById('widV');
+const topc=document.getElementById('topc'), gc=document.getElementById('gc');
+const gu=document.getElementById('gu'), gv=document.getElementById('gv');
+const guV=document.getElementById('guV'), gvV=document.getElementById('gvV');
+
+function applyParams(){
+  const T=+thk.value, W=+wid.value;
+  thkV.textContent=T.toFixed(2); widV.textContent=W.toFixed(2);
+  rebuild(T,W);
+}
+function applyGridCount(){
+  GU=+gu.value; GV=+gv.value;
+  guV.textContent=GU; gvV.textContent=GV;
+  rebuildGrid();
+}
+topc.oninput=()=>{ topColor=new THREE.Color(topc.value); topMat.color.copy(topColor); };
+gc.oninput  =()=>{ gridColor=new THREE.Color(gc.value); gridMat.color.copy(gridColor); };
+const rowc=document.getElementById('rowc');
+rowc.oninput=()=>{ rowColor=new THREE.Color(rowc.value); rowMat.color.copy(rowColor); };
+thk.oninput=wid.oninput=applyParams;
+gu.oninput=gv.oninput=applyGridCount;
+
+// 网格显隐
+const gOn=document.getElementById('gOn'), gOff=document.getElementById('gOff');
+gOn.onclick =()=>{ gridMesh.visible=true;  gOn.classList.add('on');  gOff.classList.remove('on'); };
+gOff.onclick=()=>{ gridMesh.visible=false; gOff.classList.add('on'); gOn.classList.remove('on'); };
+
+// 背景
+const bgW=document.getElementById('bgW'), bgB=document.getElementById('bgB');
+function setBG(dark){
+  darkBG=dark;
+  bgW.classList.toggle('on',!dark); bgB.classList.toggle('on',dark);
+  scene.background=new THREE.Color(dark?0x111114:0xffffff);
+  document.body.style.background=dark?'#111114':'#ffffff';
+  amb.intensity=dark?0.55:0.8;
+  beamMat.blending = dark?THREE.AdditiveBlending:THREE.NormalBlending;
+  beamMat.needsUpdate = true;
+}
+bgW.onclick=()=>setBG(false); bgB.onclick=()=>setBG(true);
+
+// 第一排显隐(默认隐藏)
+rowMesh.visible=false;
+const rOn=document.getElementById('rOn'), rOff=document.getElementById('rOff');
+rOn.onclick =()=>{ rowMesh.visible=true;  rOn.classList.add('on');  rOff.classList.remove('on'); };
+rOff.onclick=()=>{ rowMesh.visible=false; rOff.classList.add('on'); rOn.classList.remove('on'); };
+
+// ---- 多文本管理 ----
+const layers=[0,1,2,3].map(i=>document.getElementById('txtLayer'+i));
+const tSel=document.getElementById('tSel'), tText=document.getElementById('tText'),
+      tSize=document.getElementById('tSize'), tSizeV=document.getElementById('tSizeV'),
+      tColor=document.getElementById('tColor');
+const tBoldOff=document.getElementById('tBoldOff'), tBoldOn=document.getElementById('tBoldOn');
+const tShow=document.getElementById('tShow'), tHide=document.getElementById('tHide');
+let cur=0;
+function loadText(){
+  const el=layers[cur];
+  tText.value=el.textContent;
+  const fs=parseInt(el.style.fontSize)||26; tSize.value=fs; tSizeV.textContent=fs;
+  tColor.value=rgbToHex(el.style.color);
+  const bold=(el.style.fontWeight==='700');
+  tBoldOn.classList.toggle('on',bold); tBoldOff.classList.toggle('on',!bold);
+  const shown=(el.style.display!=='none');
+  tShow.classList.toggle('on',shown); tHide.classList.toggle('on',!shown);
+  const w=parseInt(el.style.maxWidth)||300; tWidth.value=w; tWidthV.textContent=w;
+  const al=el.style.textAlign||'center';
+  alL.classList.toggle('on',al==='left'); alC.classList.toggle('on',al==='center'); alR.classList.toggle('on',al==='right');
+}
+function rgbToHex(c){
+  if(!c) return '#222222';
+  if(c[0]==='#') return c;
+  const m=c.match(/\d+/g); if(!m) return '#222222';
+  return '#'+m.slice(0,3).map(x=>(+x).toString(16).padStart(2,'0')).join('');
+}
+tSel.onchange=()=>{ cur=+tSel.value; loadText(); };
+tText.oninput=()=>{ layers[cur].textContent=tText.value; };
+tSize.oninput=()=>{ layers[cur].style.fontSize=tSize.value+'px'; tSizeV.textContent=tSize.value; };
+tColor.oninput=()=>{ layers[cur].style.color=tColor.value; };
+tBoldOn.onclick =()=>{ layers[cur].style.fontWeight='700'; tBoldOn.classList.add('on'); tBoldOff.classList.remove('on'); };
+tBoldOff.onclick=()=>{ layers[cur].style.fontWeight='400'; tBoldOff.classList.add('on'); tBoldOn.classList.remove('on'); };
+tShow.onclick=()=>{ layers[cur].style.display='block'; tShow.classList.add('on'); tHide.classList.remove('on'); };
+tHide.onclick=()=>{ layers[cur].style.display='none';  tHide.classList.add('on'); tShow.classList.remove('on'); };
+const tWidth=document.getElementById('tWidth'), tWidthV=document.getElementById('tWidthV');
+const alL=document.getElementById('alL'), alC=document.getElementById('alC'), alR=document.getElementById('alR');
+tWidth.oninput=()=>{ layers[cur].style.maxWidth=tWidth.value+'px'; tWidthV.textContent=tWidth.value; };
+function setAlign(a){ layers[cur].style.textAlign=a;
+  alL.classList.toggle('on',a==='left'); alC.classList.toggle('on',a==='center'); alR.classList.toggle('on',a==='right'); }
+alL.onclick=()=>setAlign('left'); alC.onclick=()=>setAlign('center'); alR.onclick=()=>setAlign('right');
+
+// 每个文本层可直接拖动
+layers.forEach(el=>{
+  if(!el) return;
+  let drag=false, offX=0, offY=0;
+  el.addEventListener('pointerdown',e=>{
+    drag=true; const r=el.getBoundingClientRect();
+    offX=e.clientX-(r.left+r.width/2); offY=e.clientY-(r.top+r.height/2);
+    el.setPointerCapture(e.pointerId);
+  });
+  el.addEventListener('pointermove',e=>{
+    if(!drag) return;
+    el.style.left=(e.clientX-offX)+'px'; el.style.top=(e.clientY-offY)+'px';
+  });
+  el.addEventListener('pointerup',()=>{ drag=false; });
+});
+loadText();
+
+// 射线束颜色
+const beamc=document.getElementById('beamc');
+beamc.oninput=()=>{ beamColor=new THREE.Color(beamc.value); beamMat.color.copy(beamColor); edgeMat.color.copy(beamColor); };
+// 束透明度(基准/最大值,动画按进度以此为上限)
+let beamMaxOp=0.26;
+const beamOp=document.getElementById('beamOp'), beamOpV=document.getElementById('beamOpV');
+beamOp.oninput=()=>{ beamMaxOp=+beamOp.value; beamOpV.textContent=beamMaxOp.toFixed(2); };
+beamOpV.textContent=beamMaxOp.toFixed(2);
+
+// 命中染色模式(A染色 / B不染)
+let dyeMode=false;
+const dyeOff=document.getElementById('dyeOff'), dyeOn=document.getElementById('dyeOn');
+dyeOff.onclick=()=>{ dyeMode=false; dyeOff.classList.add('on'); dyeOn.classList.remove('on'); };
+dyeOn.onclick =()=>{ dyeMode=true;  dyeOn.classList.add('on');  dyeOff.classList.remove('on'); };
+
+// 播放模式:单次/循环
+let loopMode=false;
+const modeOnce=document.getElementById('modeOnce'), modeLoop=document.getElementById('modeLoop');
+modeOnce.onclick=()=>{ loopMode=false; modeOnce.classList.add('on'); modeLoop.classList.remove('on'); };
+modeLoop.onclick=()=>{ loopMode=true;  modeLoop.classList.add('on'); modeOnce.classList.remove('on'); };
+
+// 播放控制:默认停在初始(未发射)
+let playing=false, animT=0, beamHidden=false;
+const playBtn=document.getElementById('play'), resetBtn=document.getElementById('reset');
+playBtn.onclick =()=>{ playing=true; animT=0; playBtn.classList.add('on'); resetBtn.classList.remove('on'); };
+resetBtn.onclick=()=>{ playing=false; animT=0; resetBtn.classList.add('on'); playBtn.classList.remove('on'); };
+
+// 隐藏射线开关
+const beamShow=document.getElementById('beamShow'), beamHide=document.getElementById('beamHide');
+beamShow.onclick=()=>{ beamHidden=false; beamShow.classList.add('on'); beamHide.classList.remove('on'); };
+beamHide.onclick=()=>{ beamHidden=true;  beamHide.classList.add('on'); beamShow.classList.remove('on'); };
+
+applyParams(); applyGridCount(); setBG(false);
+
+// ---- 发射动画:单次走一遍停末态 / 循环模式反复播放 ----
+const clock=new THREE.Clock();
+const EMIT_DUR=1.4;   // 发射时长(秒)
+const HOLD_DUR=0.6;   // 循环模式下末态停留(秒)
+function ease(x){return x<0.5?2*x*x:1-Math.pow(-2*x+2,2)/2;}
+const MAX_DYE=0.78;
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=clock.getDelta();
+
+  let t;
+  if(playing){
+    animT+=dt;
+    if(loopMode){
+      const period=EMIT_DUR+HOLD_DUR;
+      const p=animT%period;
+      t = p<EMIT_DUR ? ease(p/EMIT_DUR) : 1;   // 发射->末态停留->重来
+    }else{
+      animT=Math.min(animT,EMIT_DUR);          // 单次:到末态停住
+      t=ease(animT/EMIT_DUR);
+    }
+  }else{
+    t=0;                                       // 初始态
+  }
+
+  beamMesh.scale.setScalar(Math.max(t,1e-4));
+  beamMesh.visible = (!beamHidden) && t>0.001;
+  beamMat.opacity = beamMaxOp * (0.4 + 0.6*t);  // 由淡到浓,上限=用户设定
+  edgeMat.opacity = 0.15 + 0.30*t;
+
+  // 命中染色模式(A染色/B不染)
+  const illum = THREE.MathUtils.clamp((t-0.8)/0.2, 0, 1);
+  if(dyeMode){ topMat.color.copy(topColor).lerp(beamColor, MAX_DYE*illum); }
+  else       { topMat.color.copy(topColor); }
+
+  renderer.render(scene,camera);
+}
+function resize(){
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  if(canvas.width!==w||canvas.height!==h){
+    renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix();
+  }
+}
+window.addEventListener('resize',resize);
+resize(); animate();
+
+// ---- 面板：折叠 ----
+document.querySelectorAll('.sec').forEach(sec=>{
+  if(sec.classList.contains('no-fold')) return;
+  const st = sec.querySelector(':scope > .st');
+  if(!st) return;
+  const body = document.createElement('div');
+  body.className = 'body';
+  let n = st.nextSibling;
+  while(n){ const next = n.nextSibling; body.appendChild(n); n = next; }
+  sec.appendChild(body);
+  const chev = document.createElement('span');
+  chev.className = 'chev'; chev.textContent = '▾';
+  st.appendChild(chev);
+  st.addEventListener('click', ()=> sec.classList.toggle('collapsed'));
+});
+
+// ---- 中英文切换 ----
+let LANG = 'en';
+const I18N = {
+  title:{zh:'参数调节', en:'Parameters'},
+  tag:{zh:'弧形探测器 · 顶面网格体现排数', en:'Arc Detector · Top Grid Shows Row Count'},
+  helpTitle:{zh:'使用说明', en:'How to Use'},
+  helpBody:{
+    zh:'1. 在「外形与网格调整」里可调整探测器厚度/宽度、网格密度与颜色、背景黑白。<br>2. 在「射线束」里可调整射线颜色、透明度，以及是否命中染色、是否显示射线。<br>3. 在「播放」里选择单次或循环模式，点击「▶ 播放」查看射线发射动画，点「↺ 初始」复位。<br>4. 在「文本管理」里可选择画面上的文字，修改内容、字号、颜色、粗细、对齐或显隐，也可直接在画面上拖动文字位置。<br>5. 点击各模块标题可以折叠/展开该模块。',
+    en:'1. Use "Shape &amp; Grid" to adjust the detector thickness/width, grid density and colors, and the black/white background.<br>2. Use "Beam" to adjust the beam color, opacity, whether it tints on hit, and whether it is shown.<br>3. In "Play", choose Once or Loop, click "▶ Play" to watch the beam animation, click "↺ Reset" to go back to the start.<br>4. In "Text" you can pick a text label on the canvas and edit its content, size, color, weight, alignment or visibility — you can also drag it directly on the canvas.<br>5. Click any module title to collapse/expand it.'
+  },
+  adjustTitle:{zh:'外形与网格调整', en:'Shape &amp; Grid'},
+  shapeTitle:{zh:'外形', en:'Shape'},
+  thkLabel:{zh:'厚度', en:'Thickness'},
+  widLabel:{zh:'宽度', en:'Width'},
+  topcLabel:{zh:'探测器上端颜色', en:'Detector Top Color'},
+  gridTitle:{zh:'网格', en:'Grid'},
+  guLabel:{zh:'沿弧格数', en:'Cells Along Arc'},
+  gvLabel:{zh:'跨弧格数', en:'Cells Across Arc'},
+  gcLabel:{zh:'网格线颜色', en:'Grid Line Color'},
+  gridShowLabel:{zh:'网格显示', en:'Show Grid'},
+  rowcLabel:{zh:'第一排颜色', en:'First Row Color'},
+  rowShowLabel:{zh:'第一排显示', en:'Show First Row'},
+  bgTitle:{zh:'背景', en:'Background'},
+  bgLabel:{zh:'背景', en:'Background'},
+  bgWhite:{zh:'白', en:'White'},
+  bgBlack:{zh:'黑', en:'Black'},
+  beamTitle:{zh:'射线束', en:'Beam'},
+  beamcLabel:{zh:'射线束颜色', en:'Beam Color'},
+  beamOpLabel:{zh:'束透明度', en:'Beam Opacity'},
+  dyeLabel:{zh:'命中染色', en:'Tint on Hit'},
+  dyeOffBtn:{zh:'不染', en:'Off'},
+  dyeOnBtn:{zh:'染色', en:'On'},
+  beamShowLabel:{zh:'射线显示', en:'Show Beam'},
+  playTitle:{zh:'播放', en:'Play'},
+  playModeLabel:{zh:'播放模式', en:'Play Mode'},
+  onceBtn:{zh:'单次', en:'Once'},
+  loopBtn:{zh:'循环', en:'Loop'},
+  playBtn:{zh:'▶ 播放', en:'▶ Play'},
+  resetBtn:{zh:'↺ 初始', en:'↺ Reset'},
+  textTitle:{zh:'文本管理', en:'Text'},
+  tSelLabel:{zh:'选择文本', en:'Select Text'},
+  tTextLabel:{zh:'内容', en:'Content'},
+  tSizeLabel:{zh:'字号', en:'Font Size'},
+  colorLabel:{zh:'颜色', en:'Color'},
+  boldLabel:{zh:'加粗', en:'Weight'},
+  normalBtn:{zh:'正常', en:'Normal'},
+  boldBtn:{zh:'加粗', en:'Bold'},
+  tWidthLabel:{zh:'框宽', en:'Box Width'},
+  alignLabel:{zh:'对齐', en:'Align'},
+  alLBtn:{zh:'左', en:'Left'},
+  alCBtn:{zh:'中', en:'Center'},
+  alRBtn:{zh:'右', en:'Right'},
+  tShowLabel:{zh:'显示', en:'Visible'},
+  showBtn:{zh:'显示', en:'Show'},
+  hideBtn:{zh:'隐藏', en:'Hide'}
+};
+function applyLang(lang){
+  LANG = lang;
+  document.getElementById('langZH').classList.toggle('on', lang==='zh');
+  document.getElementById('langEN').classList.toggle('on', lang==='en');
+  document.querySelectorAll('[data-i18n]').forEach(node=>{
+    const t = I18N[node.getAttribute('data-i18n')];
+    if(t) node.innerHTML = t[lang];
+  });
+}
+document.getElementById('langZH').addEventListener('click', ()=>applyLang('zh'));
+document.getElementById('langEN').addEventListener('click', ()=>applyLang('en'));
+applyLang(LANG);
+</script>
+</body>
+</html>

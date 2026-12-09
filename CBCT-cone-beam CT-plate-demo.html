@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>锥形束 CT 动画</title>
+<style>
+  :root{
+    --panel:#eaf2fd; --panel2:#dbe9fb; --line:#a9c8ef; --ink:#0f2a4a;
+    --sub:#4f6f95; --accent:#2563eb; --accent-ink:#ffffff;
+  }
+  html,body{margin:0;background:#ffffff;font-family:system-ui,Arial,sans-serif;color:#333;}
+  #stage{width:100%;height:100vh;}
+  #c{display:block;width:100%;height:100%;}
+  #panel{position:fixed;top:24px;left:24px;width:270px;max-height:92vh;overflow-y:auto;padding:16px 16px 30px;z-index:10;
+         border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);}
+  .titlebar{display:flex;align-items:center;gap:8px;margin:2px 0 2px;}
+  #panel h3{margin:0;font-size:15px;font-weight:700;color:var(--ink);flex:1;min-width:0;}
+  .langsw{display:flex;background:#ffffff;border:1px solid var(--line);border-radius:7px;overflow:hidden;flex:none;}
+  .langsw button{border:none;border-radius:0;background:none;flex:none;padding:4px 8px;font-size:11px;color:var(--ink);cursor:pointer;}
+  .langsw button.on{background:var(--accent);color:var(--accent-ink);font-weight:700;}
+  #panel .hint{font-size:11px;color:var(--sub);margin:0 0 14px;line-height:1.5;}
+  .sec{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px;background:var(--panel2);}
+  .sec > .st{font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:var(--accent);
+    font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none;}
+  .sec > .st .chev{margin-left:auto;font-size:10px;color:var(--sub);transition:transform .15s;flex:none;}
+  .sec.collapsed > .st{margin-bottom:0;}
+  .sec.collapsed > .st .chev{transform:rotate(-90deg);}
+  .sec > .body{overflow:hidden;}
+  .sec.collapsed > .body{display:none;}
+  .sec.no-fold > .st{cursor:default;}
+  .sec.no-fold > .st .chev{display:none;}
+  .sub{font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:var(--accent);
+    font-weight:700;margin-bottom:9px;}
+  .row{display:flex;align-items:center;gap:8px;margin:9px 0;}
+  .row:first-child{margin-top:0;}
+  .row:last-child{margin-bottom:0;}
+  .row label{width:84px;flex:none;font-size:12px;color:var(--sub);line-height:1.3;}
+  .row input[type=range]{flex:1;accent-color:var(--accent);}
+  .row .val{width:40px;flex:none;text-align:right;font-variant-numeric:tabular-nums;font:11px ui-monospace,monospace;color:var(--ink);}
+  .row input[type=color]{width:36px;height:26px;border:1px solid var(--line);border-radius:6px;background:none;cursor:pointer;}
+  .seg{display:flex;gap:6px;flex:1;}
+  .seg button{flex:1;padding:6px 0;font-size:12px;border:1px solid var(--line);border-radius:7px;
+              background:#ffffff;color:var(--ink);cursor:pointer;transition:.12s;}
+  .seg button:hover{border-color:var(--accent);color:var(--accent);}
+  .seg button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700;}
+  .playbtn{width:100%;margin-top:6px;padding:9px 0;font-size:13px;border:1px solid var(--accent);border-radius:8px;
+           background:var(--accent);color:var(--accent-ink);font-weight:700;cursor:pointer;transition:.15s;}
+  .playbtn:hover{background:#1d4ed8;}
+  .playbtn.paused{background:#7aa93c;border-color:#7aa93c;}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c"></canvas></div>
+
+<div id="panel">
+  <div class="titlebar">
+    <h3 data-i18n="title">参数调节</h3>
+    <div class="langsw">
+      <button id="langZH">中文</button>
+      <button id="langEN" class="on">EN</button>
+    </div>
+  </div>
+  <p class="hint" data-i18n="tag">锥形束 CT · 仅圆锥命中的圆形区域染色</p>
+
+  <!-- 使用说明 -->
+  <div class="sec">
+    <div class="st"><span data-i18n="helpTitle">使用说明</span></div>
+    <div class="hint" style="margin:0" data-i18n="helpBody">1. 在「外形参数」里可调整平板厚度、平板尺寸、圆锥大小。<br>2. 在「配色」里改射线束颜色会自动联动高光、边缘线和命中染色；也可单独调高光强度、顶盖明暗和背景黑白。<br>3. 在「播放控制」里选择循环或单次模式，点击「▶ 开始 / 重播」查看圆锥发射动画，默认停在最后一帧。<br>4. 点击各模块标题可以折叠/展开该模块。</div>
+  </div>
+
+  <!-- 外形参数 -->
+  <div class="sec collapsed">
+    <div class="st"><span data-i18n="shapeTitle">外形参数</span></div>
+    <div class="row"><label data-i18n="thkLabel">平板厚度</label>
+      <input id="thk" type="range" min="0.06" max="0.60" step="0.01" value="0.15"><span class="val" id="thkV"></span></div>
+    <div class="row"><label data-i18n="plateLabel">平板尺寸</label>
+      <input id="plate" type="range" min="1.5" max="6.0" step="0.05" value="2.6"><span class="val" id="plateV"></span></div>
+    <div class="row"><label data-i18n="coneLabel">圆锥大小</label>
+      <input id="cone" type="range" min="0.4" max="3.5" step="0.05" value="1.0"><span class="val" id="coneV"></span></div>
+  </div>
+
+  <!-- 配色 -->
+  <div class="sec collapsed">
+    <div class="st"><span data-i18n="colorTitle">配色</span></div>
+    <div class="hint" style="margin:0 0 9px" data-i18n="colorHint">改颜色即联动高光/边缘/染色</div>
+    <div class="row"><label data-i18n="colLabel">射线束颜色</label>
+      <input id="col" type="color" value="#9bd743"><span class="val"></span></div>
+    <div class="row"><label data-i18n="glowLabel">高光强度</label>
+      <input id="glow" type="range" min="0" max="100" step="1" value="60"><span class="val" id="glowV"></span></div>
+    <div class="row"><label data-i18n="topgLabel">顶盖明暗</label>
+      <input id="topg" type="range" min="8" max="120" step="1" value="40"><span class="val" id="topgV"></span></div>
+    <div class="row"><label data-i18n="bgLabel">背景</label>
+      <div class="seg"><button id="bgW" class="on" data-i18n="bgWhite">白</button><button id="bgB" data-i18n="bgBlack">黑</button></div></div>
+  </div>
+
+  <!-- 播放控制（常驻，不折叠） -->
+  <div class="sec no-fold">
+    <div class="st"><span data-i18n="playTitle">播放控制</span></div>
+    <div class="hint" style="margin:0 0 9px" data-i18n="playHint">默认停在最后一帧</div>
+    <div class="row"><label data-i18n="playModeLabel">播放模式</label>
+      <div class="seg"><button id="mLoop" data-i18n="loopBtn">循环</button><button id="mOnce" class="on" data-i18n="onceBtn">单次</button></div></div>
+    <button id="playBtn" class="playbtn" data-i18n="playBtn">▶ 开始 / 重播</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const scene = new THREE.Scene();
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+camera.position.set(5.2, 1.6, 8.4);
+camera.lookAt(0, -0.15, 0);
+
+const amb = new THREE.AmbientLight(0xffffff, 0.8);  scene.add(amb);
+const dl  = new THREE.DirectionalLight(0xffffff, 0.8);  dl.position.set(4,6,6);  scene.add(dl);
+const dl2 = new THREE.DirectionalLight(0xffffff, 0.35); dl2.position.set(-5,2,3); scene.add(dl2);
+
+// ---- 固定参数 ----
+const S  = new THREE.Vector3(0, 2.5, 0);   // 射线源(顶点)
+const RC = 4.6;                             // 平板顶面中心到源的距离
+const SEG = 72;
+const DARK = new THREE.Color(0x3f3f47);     // 探测器原色(不改)
+let topBase = new THREE.Color(0x282828);    // 顶盖方板颜色
+let beamColor = new THREE.Color(0x9bd743);  // 射线束颜色(默认绿)
+let glowStrength = 0.60;                    // 高光/渐变联动强度
+let darkBG = false;
+
+// ---- 联动派生色:同色相下算出 高光/阴影/边缘/染色 ----
+const COL = { hi:new THREE.Color(), lo:new THREE.Color(), edge:new THREE.Color(), dye:new THREE.Color() };
+function clamp01(x){ return Math.min(1, Math.max(0, x)); }
+function refreshDerived(){
+  const hsl = {}; beamColor.getHSL(hsl);
+  const g = glowStrength;
+  // 高光侧:同色相,提亮并略降饱和 -> 通透
+  COL.hi.setHSL(hsl.h, clamp01(hsl.s*0.85), clamp01(hsl.l + 0.26*g));
+  // 阴影侧:同色相,略降亮度,保持饱和 -> 不掺灰
+  COL.lo.setHSL(hsl.h, clamp01(hsl.s*1.0),  clamp01(hsl.l - 0.14*g));
+  // 边缘线:更鲜、亮度居中
+  COL.edge.setHSL(hsl.h, clamp01(hsl.s*1.1 + 0.08), clamp01(hsl.l*0.92 + 0.05));
+  // 命中染色:同色相、在深色探测器上读得清的中亮度
+  COL.dye.setHSL(hsl.h, clamp01(hsl.s*1.05), clamp01(hsl.l*0.82 + 0.14));
+  edgeMat.color.copy(COL.edge);
+}
+
+// ---- 材质 ----
+const topMat = new THREE.MeshBasicMaterial({color:topBase.clone(), side:THREE.DoubleSide});
+const bodyMat= new THREE.MeshStandardMaterial({color:DARK.clone(),roughness:0.7,
+               metalness:0.1, flatShading:true, side:THREE.DoubleSide});
+const hitMat = new THREE.MeshBasicMaterial({color:DARK.clone(), side:THREE.DoubleSide}); // 圆形命中区(会染色)
+const beamMat= new THREE.MeshBasicMaterial({transparent:true, opacity:0.24, color:0xffffff,
+               side:THREE.DoubleSide, depthWrite:false, vertexColors:true});
+const edgeMat= new THREE.LineBasicMaterial({color:beamColor.clone(),transparent:true,opacity:0.4});
+
+const topMesh  = new THREE.Mesh(new THREE.BufferGeometry(), topMat);  scene.add(topMesh);
+const bodyMesh = new THREE.Mesh(new THREE.BufferGeometry(), bodyMat); scene.add(bodyMesh);
+const hitMesh  = new THREE.Mesh(new THREE.BufferGeometry(), hitMat);  scene.add(hitMesh);
+const beamMesh = new THREE.Mesh(new THREE.BufferGeometry(), beamMat); beamMesh.position.copy(S); scene.add(beamMesh);
+const edgeMesh = new THREE.LineSegments(new THREE.BufferGeometry(), edgeMat); beamMesh.add(edgeMesh);
+
+// ---- 重建:平板 + 圆锥 + 圆形命中盘 ----
+function rebuild(THK, L, CR){
+  const yTop = S.y - RC;
+  const yLid = yTop + 0.004;
+  const yBot = yTop - THK;
+  const h = L/2;
+
+  const V = {
+    TA:new THREE.Vector3(-h,yTop,-h), TB:new THREE.Vector3(h,yTop,-h),
+    TC:new THREE.Vector3(h,yTop, h),  TD:new THREE.Vector3(-h,yTop, h),
+    BA:new THREE.Vector3(-h,yBot,-h), BB:new THREE.Vector3(h,yBot,-h),
+    BC:new THREE.Vector3(h,yBot, h),  BD:new THREE.Vector3(-h,yBot, h)
+  };
+  // 方形顶盖
+  const LA=new THREE.Vector3(-h,yLid,-h), LB=new THREE.Vector3(h,yLid,-h),
+        LC=new THREE.Vector3(h,yLid, h), LD=new THREE.Vector3(-h,yLid, h);
+  const tp=[]; const pT=p=>tp.push(p.x,p.y,p.z);
+  const qT=(a,b,c,d)=>{pT(a);pT(b);pT(c);pT(a);pT(c);pT(d);};
+  qT(LA,LB,LC,LD);
+  const gTop=new THREE.BufferGeometry();
+  gTop.setAttribute('position',new THREE.Float32BufferAttribute(tp,3)); gTop.computeVertexNormals();
+  topMesh.geometry.dispose(); topMesh.geometry=gTop;
+
+  // 侧壁/底
+  const bp=[]; const pB=p=>bp.push(p.x,p.y,p.z);
+  const qB=(a,b,c,d)=>{pB(a);pB(b);pB(c);pB(a);pB(c);pB(d);};
+  qB(V.BA,V.BD,V.BC,V.BB);
+  qB(V.TA,V.TB,V.BB,V.BA);
+  qB(V.TD,V.BD,V.BC,V.TC);
+  qB(V.TA,V.BA,V.BD,V.TD);
+  qB(V.TB,V.TC,V.BC,V.BB);
+  const gBody=new THREE.BufferGeometry();
+  gBody.setAttribute('position',new THREE.Float32BufferAttribute(bp,3));
+  gBody.computeVertexNormals();
+  bodyMesh.geometry.dispose(); bodyMesh.geometry=gBody;
+
+  // 圆形命中盘:半径=圆锥底半径CR(夹到板内),叠在顶盖之上,仅此区域染色
+  const rHit = Math.min(CR, h*0.999);
+  const yHit = yTop + 0.008;
+  const dp=[];
+  for(let i=0;i<SEG;i++){
+    const a0=i/SEG*Math.PI*2, a1=(i+1)/SEG*Math.PI*2;
+    dp.push(0,yHit,0);
+    dp.push(Math.cos(a0)*rHit,yHit,Math.sin(a0)*rHit);
+    dp.push(Math.cos(a1)*rHit,yHit,Math.sin(a1)*rHit);
+  }
+  const gHit=new THREE.BufferGeometry();
+  gHit.setAttribute('position',new THREE.Float32BufferAttribute(dp,3)); gHit.computeVertexNormals();
+  hitMesh.geometry.dispose(); hitMesh.geometry=gHit;
+
+  // 圆锥束:apex=S(局部原点),底圆在yTop,半径CR;渐变=同色系 高光<->阴影(顶点色)
+  const pos=[], colr=[];
+  const apexL=new THREE.Vector3(0,0,0);
+  const ring=[];
+  for(let i=0;i<=SEG;i++){
+    const a=i/SEG*Math.PI*2;
+    const p=new THREE.Vector3(Math.cos(a)*CR, yTop-S.y, Math.sin(a)*CR);
+    const f=0.5+0.5*Math.cos(a-0.6);           // 0=阴影侧 1=高光侧
+    ring.push({p,f});
+  }
+  const tmp=new THREE.Color();
+  const pushV=(v,f)=>{ tmp.copy(COL.lo).lerp(COL.hi,f); pos.push(v.x,v.y,v.z); colr.push(tmp.r,tmp.g,tmp.b); };
+  for(let i=0;i<SEG;i++){
+    const r0=ring[i], r1=ring[i+1];
+    pushV(apexL,(r0.f+r1.f)/2);
+    pushV(r0.p,r0.f);
+    pushV(r1.p,r1.f);
+  }
+  const gBeam=new THREE.BufferGeometry();
+  gBeam.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  gBeam.setAttribute('color',new THREE.Float32BufferAttribute(colr,3));
+  gBeam.computeVertexNormals();
+  beamMesh.geometry.dispose(); beamMesh.geometry=gBeam;
+
+  // 底圆边缘线
+  const ep=[];
+  for(let i=0;i<SEG;i++){ ep.push(ring[i].p.x,ring[i].p.y,ring[i].p.z,
+                                  ring[i+1].p.x,ring[i+1].p.y,ring[i+1].p.z); }
+  const gEdge=new THREE.BufferGeometry();
+  gEdge.setAttribute('position',new THREE.Float32BufferAttribute(ep,3));
+  edgeMesh.geometry.dispose(); edgeMesh.geometry=gEdge;
+}
+
+// ---- 射线源图标 ----
+const src=new THREE.Group();
+const tube=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.28,0.9,24),
+           new THREE.MeshStandardMaterial({color:0x9aa3a8,roughness:0.5,metalness:0.3}));
+tube.rotation.z=Math.PI/2; src.add(tube);
+const nozzle=new THREE.Mesh(new THREE.CylinderGeometry(0.10,0.16,0.28,20),
+             new THREE.MeshStandardMaterial({color:0x6f787d,roughness:0.5,metalness:0.3}));
+nozzle.position.y=-0.28; src.add(nozzle);
+src.position.copy(S).add(new THREE.Vector3(0,0.18,0)); scene.add(src);
+
+// ---- 中英文切换 ----
+let LANG = 'en';
+const I18N = {
+  title:{zh:'参数调节', en:'Parameters'},
+  tag:{zh:'锥形束 CT · 仅圆锥命中的圆形区域染色', en:'Cone Beam CT · Only the cone-hit circular area tints'},
+  helpTitle:{zh:'使用说明', en:'How to Use'},
+  helpBody:{
+    zh:'1. 在「外形参数」里可调整平板厚度、平板尺寸、圆锥大小。<br>2. 在「配色」里改射线束颜色会自动联动高光、边缘线和命中染色；也可单独调高光强度、顶盖明暗和背景黑白。<br>3. 在「播放控制」里选择循环或单次模式，点击「▶ 开始 / 重播」查看圆锥发射动画，默认停在最后一帧。<br>4. 点击各模块标题可以折叠/展开该模块。',
+    en:'1. Use "Shape" to adjust the plate thickness, plate size and cone size.<br>2. In "Color", changing the beam color automatically updates the highlight, edge line and hit tint; you can also tune highlight strength, cap brightness and the black/white background separately.<br>3. In "Playback", choose Loop or Once, then click "▶ Start / Replay" to watch the cone emission animation — it stops on the last frame by default.<br>4. Click any module title to collapse/expand it.'
+  },
+  shapeTitle:{zh:'外形参数', en:'Shape'},
+  thkLabel:{zh:'平板厚度', en:'Plate Thickness'},
+  plateLabel:{zh:'平板尺寸', en:'Plate Size'},
+  coneLabel:{zh:'圆锥大小', en:'Cone Size'},
+  colorTitle:{zh:'配色', en:'Color'},
+  colorHint:{zh:'改颜色即联动高光/边缘/染色', en:'Changing the color updates the highlight/edge/tint together'},
+  colLabel:{zh:'射线束颜色', en:'Beam Color'},
+  glowLabel:{zh:'高光强度', en:'Highlight'},
+  topgLabel:{zh:'顶盖明暗', en:'Cap Brightness'},
+  bgLabel:{zh:'背景', en:'Background'},
+  bgWhite:{zh:'白', en:'White'},
+  bgBlack:{zh:'黑', en:'Black'},
+  playTitle:{zh:'播放控制', en:'Playback'},
+  playHint:{zh:'默认停在最后一帧', en:'Stops on the last frame by default'},
+  playModeLabel:{zh:'播放模式', en:'Play Mode'},
+  loopBtn:{zh:'循环', en:'Loop'},
+  onceBtn:{zh:'单次', en:'Once'},
+  playBtn:{zh:'▶ 开始 / 重播', en:'▶ Start / Replay'},
+  playBtnPause:{zh:'⏸ 暂停', en:'⏸ Pause'},
+  playBtnPlaying:{zh:'● 播放中…', en:'● Playing…'}
+};
+function applyLang(lang){
+  LANG = lang;
+  document.getElementById('langZH').classList.toggle('on', lang==='zh');
+  document.getElementById('langEN').classList.toggle('on', lang==='en');
+  document.querySelectorAll('[data-i18n]').forEach(node=>{
+    const t = I18N[node.getAttribute('data-i18n')];
+    if(t) node.innerHTML = t[lang];
+  });
+  updateBtn();
+}
+document.getElementById('langZH').addEventListener('click', ()=>applyLang('zh'));
+document.getElementById('langEN').addEventListener('click', ()=>applyLang('en'));
+
+// ---- UI ----
+const thk=document.getElementById('thk'), plate=document.getElementById('plate'),
+      cone=document.getElementById('cone'), col=document.getElementById('col'),
+      glow=document.getElementById('glow');
+const thkV=document.getElementById('thkV'), plateV=document.getElementById('plateV'),
+      coneV=document.getElementById('coneV'), glowV=document.getElementById('glowV');
+function applyParams(){
+  const T=+thk.value,L=+plate.value,C=+cone.value;
+  thkV.textContent=T.toFixed(2); plateV.textContent=L.toFixed(2); coneV.textContent=C.toFixed(2);
+  rebuild(T,L,C);
+}
+function applyColor(){
+  beamColor=new THREE.Color(col.value);
+  refreshDerived();
+  applyParams();            // 重建以刷新锥体顶点色
+}
+function applyGlow(){ glowStrength=+glow.value/100; glowV.textContent=glow.value; refreshDerived(); applyParams(); }
+const topg=document.getElementById('topg'), topgV=document.getElementById('topgV');
+function applyTopGray(){ const v=+topg.value/255; topBase.setRGB(v,v,v); topMat.color.copy(topBase); topgV.textContent=(+topg.value); }
+thk.oninput=plate.oninput=cone.oninput=applyParams;
+col.oninput=applyColor;
+glow.oninput=applyGlow;
+topg.oninput=applyTopGray;
+
+const bgW=document.getElementById('bgW'), bgB=document.getElementById('bgB');
+function setBG(dark){
+  darkBG=dark;
+  bgW.classList.toggle('on',!dark); bgB.classList.toggle('on',dark);
+  scene.background=new THREE.Color(dark?0x111114:0xffffff);
+  document.body.style.background=dark?'#111114':'#ffffff';
+  beamMat.blending = dark?THREE.AdditiveBlending:THREE.NormalBlending;
+  beamMat.needsUpdate=true;
+  amb.intensity = dark?0.55:0.8;
+}
+bgW.onclick=()=>setBG(false); bgB.onclick=()=>setBG(true);
+
+// ---- 播放控制 ----
+let mode='once';       // 'loop' | 'once'
+let running=false;     // 是否正在播放
+let startT=0;
+const clock=new THREE.Clock();
+const CYCLE=2.6, EMIT=0.55;
+const ONCE_DUR=CYCLE*EMIT;
+function ease(x){return x<0.5?2*x*x:1-Math.pow(-2*x+2,2)/2;}
+const MAX_DYE=0.82;
+
+const mLoop=document.getElementById('mLoop'), mOnce=document.getElementById('mOnce'),
+      playBtn=document.getElementById('playBtn');
+function updateBtn(){
+  if(running && mode==='loop'){ playBtn.textContent=I18N.playBtnPause[LANG]; playBtn.classList.add('paused'); }
+  else if(running){ playBtn.textContent=I18N.playBtnPlaying[LANG]; playBtn.classList.remove('paused'); }
+  else { playBtn.textContent=I18N.playBtn[LANG]; playBtn.classList.remove('paused'); }
+}
+function setMode(m){
+  mode=m; running=false;                       // 切模式即定格末帧
+  mLoop.classList.toggle('on',m==='loop');
+  mOnce.classList.toggle('on',m==='once');
+  updateBtn();
+}
+mLoop.onclick=()=>setMode('loop');
+mOnce.onclick=()=>setMode('once');
+playBtn.onclick=()=>{
+  if(mode==='loop' && running){ running=false; }   // 循环模式下再点=暂停
+  else { running=true; startT=clock.getElapsedTime(); }
+  updateBtn();
+};
+
+applyColor(); applyGlow(); applyTopGray(); applyParams(); setBG(false); setMode('once');
+
+// ---- 动画 ----
+function animate(){
+  requestAnimationFrame(animate);
+
+  let t;
+  if(!running){
+    t=1;                                         // 定格最后一帧
+  } else if(mode==='loop'){
+    const el=clock.getElapsedTime()-startT;
+    const phase=(el%CYCLE)/CYCLE;
+    t = phase<EMIT ? ease(phase/EMIT) : 1;
+  } else {                                        // 单次:播一遍发射后定格
+    const el=clock.getElapsedTime()-startT;
+    const p=Math.min(el/ONCE_DUR,1);
+    t=ease(p);
+    if(el>=ONCE_DUR){ running=false; t=1; updateBtn(); }
+  }
+
+  beamMesh.scale.setScalar(Math.max(t,1e-4));
+  beamMat.opacity = (darkBG?0.14:0.11) + 0.16*t;
+  edgeMat.opacity = 0.18 + 0.32*t;
+
+  // 圆形命中区染色:未接触时与顶盖完全同色(不可见),圆锥到达平板后才染色浮现
+  const illum = THREE.MathUtils.clamp((t-0.985)/0.015, 0, 1);
+  hitMat.color.copy(topBase).lerp(COL.dye, MAX_DYE*illum);
+
+  renderer.render(scene,camera);
+}
+
+function resize(){
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  if(canvas.width!==w||canvas.height!==h){
+    renderer.setSize(w,h,false);
+    camera.aspect=w/h; camera.updateProjectionMatrix();
+  }
+}
+window.addEventListener('resize',resize);
+resize(); animate();
+
+// ---- 面板：折叠 ----
+document.querySelectorAll('.sec').forEach(sec=>{
+  if(sec.classList.contains('no-fold')) return;
+  const st = sec.querySelector(':scope > .st');
+  if(!st) return;
+  const body = document.createElement('div');
+  body.className = 'body';
+  let n = st.nextSibling;
+  while(n){ const next = n.nextSibling; body.appendChild(n); n = next; }
+  sec.appendChild(body);
+  const chev = document.createElement('span');
+  chev.className = 'chev'; chev.textContent = '▾';
+  st.appendChild(chev);
+  st.addEventListener('click', ()=> sec.classList.toggle('collapsed'));
+});
+applyLang(LANG);
+</script>
+</body>
+</html>
